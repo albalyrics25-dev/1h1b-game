@@ -38,11 +38,13 @@
     });
     if (allDone && moves.length > 0 && moves.length % 2 === 0 && (solved.host || solved.guest)) {
       res.phase = "over";
+      res.oppSecret = res.oppSecret || (r.secrets && r.secrets[other(side)]) || null;
       res.outcome = solved.host && solved.guest ? "draw" : solved[side] ? "win" : "lose";
       return res;
     }
     if (r.surrender) {
       res.phase = "over";
+      res.oppSecret = res.oppSecret || (r.secrets && r.secrets[other(side)]) || null;
       res.outcome = r.surrender === side ? "lose" : "win";
       return res;
     }
@@ -101,15 +103,23 @@
       if (d.phase === "over" && secret && !revealed) { revealed = true; put(base + "/reveal/" + side, secret.join("")); }
     }
     db.presence(base + "/online/" + side);
-    const unsub = db.watch(base, (r) => { room = r; react(); onState(derive(r, side), r); });
-    const retry = setInterval(react, 2000);
+    const apply = (r) => { room = r; react(); onState(derive(r, side), r); };
+    const unsub = db.watch(base, apply);
+    let lastJson = "";
+    const retry = setInterval(() => {
+      react();
+      Promise.resolve().then(() => db.get(base)).then((r) => { const j = JSON.stringify(r); if (r && j !== JSON.stringify(room) && j !== lastJson) { lastJson = j; apply(r); } }).catch(() => {});
+    }, 2000);
     return {
-      setSecret(s) { secret = s.slice(); put(base + "/ready/" + side, true); react(); },
+      setSecret(s) { secret = s.slice(); put(base + "/secrets/" + side, secret.join("")); put(base + "/ready/" + side, true); react(); },
       hasSecret() { return !!secret; },
       call(guess) {
         const d = derive(room, side);
         if (d.phase !== "play" || !d.myTurn) return false;
-        put(base + "/moves/" + d.moves.length, { by: side, guess: guess.join("") });
+        const os = room.secrets && room.secrets[other(side)];
+        const mv = { by: side, guess: guess.join("") };
+        if (os && /^[0-9]{4}$/.test(os)) { const r = judge(guess, os.split("").map(Number)); mv.result = { hit: r.hit, blow: r.blow }; }
+        put(base + "/moves/" + d.moves.length, mv);
         return true;
       },
       skip() {
