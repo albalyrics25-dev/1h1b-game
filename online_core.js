@@ -81,10 +81,11 @@
     if (!r.committed) throw new Error("その部屋はもう2人そろっています");
   }
 
-  function makeClient(db, code, side, judge, onState, rng = Math.random) {
+  function makeClient(db, code, side, judge, onState, rng = Math.random, onError = () => {}) {
     const base = "rooms/" + code;
     let room = null, secret = null, revealed = false, firstAsked = false;
-    const judging = new Set();
+    const judging = new Map();
+    const put = (p, v) => Promise.resolve().then(() => db.set(p, v)).catch((e) => onError(e));
     function react() {
       if (!room) return;
       const d = derive(room, side);
@@ -92,32 +93,33 @@
         firstAsked = true;
         db.transact(base + "/first", (cur) => cur || (rng() < 0.5 ? "host" : "guest"));
       }
-      if (d.needJudge && secret && !judging.has(d.needJudge.k)) {
-        judging.add(d.needJudge.k);
+      if (d.needJudge && secret && !(judging.has(d.needJudge.k) && db.clientNow() - judging.get(d.needJudge.k) < 4000)) {
+        judging.set(d.needJudge.k, db.clientNow());
         const r = judge(d.needJudge.guess.split("").map(Number), secret);
-        db.set(base + "/moves/" + d.needJudge.k + "/result", { hit: r.hit, blow: r.blow });
+        put(base + "/moves/" + d.needJudge.k + "/result", { hit: r.hit, blow: r.blow });
       }
-      if (d.phase === "over" && secret && !revealed) { revealed = true; db.set(base + "/reveal/" + side, secret.join("")); }
+      if (d.phase === "over" && secret && !revealed) { revealed = true; put(base + "/reveal/" + side, secret.join("")); }
     }
     db.presence(base + "/online/" + side);
     const unsub = db.watch(base, (r) => { room = r; react(); onState(derive(r, side), r); });
+    const retry = setInterval(react, 2000);
     return {
-      setSecret(s) { secret = s.slice(); db.set(base + "/ready/" + side, true); react(); },
+      setSecret(s) { secret = s.slice(); put(base + "/ready/" + side, true); react(); },
       hasSecret() { return !!secret; },
       call(guess) {
         const d = derive(room, side);
         if (d.phase !== "play" || !d.myTurn) return false;
-        db.set(base + "/moves/" + d.moves.length, { by: side, guess: guess.join("") });
+        put(base + "/moves/" + d.moves.length, { by: side, guess: guess.join("") });
         return true;
       },
       skip() {
         const d = derive(room, side);
         if (d.phase !== "play" || !d.myTurn) return false;
-        db.set(base + "/moves/" + d.moves.length, { by: side, skip: true });
+        put(base + "/moves/" + d.moves.length, { by: side, skip: true });
         return true;
       },
-      surrender() { if (room && !room.surrender) db.set(base + "/surrender", side); },
-      leave() { db.set(base + "/quit/" + side, true); unsub(); }
+      surrender() { if (room && !room.surrender) put(base + "/surrender", side); },
+      leave() { put(base + "/quit/" + side, true); clearInterval(retry); unsub(); }
     };
   }
 

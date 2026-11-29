@@ -3,6 +3,13 @@ const $ = (id) => document.getElementById(id);
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 const TURN_SECONDS = 60;
 
+const info = { net: null, side: "", code: "", uid: "", err: "" };
+function showInfo() {
+  const el = $("ol-info"); if (!el) return;
+  el.textContent = `通信:${info.net === null ? "…" : info.net ? "つながっている" : "切れている"} / ${info.side === "host" ? "部屋を作った人" : info.side === "guest" ? "入った人" : "-"} / 合言葉:${info.code || "-"} / ID:${(info.uid || "").slice(0, 5)}${info.err ? " / エラー:" + info.err : ""}`;
+}
+function setNet(v) { info.net = v; showInfo(); }
+function showErr(e) { info.err = String((e && (e.code || e.message)) || e).slice(0, 60); showInfo(); }
 function show(id) { document.querySelectorAll(".screen").forEach((s) => { s.hidden = s.id !== id; }); window.scrollTo(0, 0); }
 function err(t) { $("ol-err").textContent = t || ""; }
 
@@ -18,7 +25,7 @@ async function firebaseDb(config) {
     set: (p, v) => D.set(r(p), v),
     transact: async (p, fn) => { const t = await D.runTransaction(r(p), (cur) => fn(cur)); return { committed: t.committed, value: t.snapshot.val() }; },
     watch: (p, cb) => D.onValue(r(p), (s) => cb(s.val())),
-    presence: (p) => D.onValue(r(".info/connected"), (s) => { if (s.val() === true) { D.onDisconnect(r(p)).set(false); D.set(r(p), true); } })
+    presence: (p) => D.onValue(r(".info/connected"), (s) => { setNet(s.val() === true); if (s.val() === true) { D.onDisconnect(r(p)).set(false); D.set(r(p), true).catch(showErr); } })
   };
 }
 
@@ -67,7 +74,8 @@ function clearResume() { try { localStorage.removeItem(RESUME_KEY); } catch (e) 
 async function start(side, code, db, secret) {
   $("ol-code").textContent = code;
   saveResume({ code, side, secret: secret || null, at: Date.now() });
-  client = O.makeClient(db, code, side, H.judge, (d) => { state = d; render(d); });
+  info.side = side; info.code = code; info.uid = db.uid; showInfo();
+  client = O.makeClient(db, code, side, H.judge, (d) => { state = d; render(d); }, Math.random, showErr);
   if (secret) { mySecret = secret.slice(); client.setSecret(mySecret); markSecretDone(); }
   show(side === "host" ? "ol-wait" : "ol-secret");
 }
