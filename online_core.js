@@ -1,0 +1,126 @@
+(function (root) {
+  "use strict";
+
+  const other = (side) => (side === "host" ? "guest" : "host");
+
+  function moveList(room) {
+    const m = (room && room.moves) || {};
+    return Object.keys(m).map(Number).sort((a, b) => a - b).map((k) => m[k]);
+  }
+
+  function derive(room, side) {
+    const r = room || {};
+    const moves = moveList(r);
+    const res = {
+      phase: "waiting",
+      left: !!(r.left && r.left[other(side)]),
+      first: r.first || null,
+      moves,
+      myHist: [], oppHist: [],
+      round: Math.floor(moves.length / 2) + 1,
+      myTurn: false,
+      needJudge: null,
+      outcome: null,
+      oppSecret: r.reveal ? r.reveal[other(side)] || null : null
+    };
+    if (!r.guestUid) return res;
+    if (!(r.ready && r.ready.host && r.ready.guest) || !r.first) { res.phase = "secret"; return res; }
+    res.phase = "play";
+    let solved = { host: false, guest: false }, allDone = true;
+    moves.forEach((mv, k) => {
+      const done = !!(mv.skip || mv.result);
+      if (!done) allDone = false;
+      const h = mv.skip ? { skip: true } : { guess: String(mv.guess).split("").map(Number), result: mv.result || null };
+      (mv.by === side ? res.myHist : res.oppHist).push(h);
+      if (mv.result && mv.result.hit === 4) solved[mv.by] = true;
+      if (mv.by === other(side) && !mv.skip && !mv.result) res.needJudge = { k, guess: String(mv.guess) };
+    });
+    if (allDone && moves.length > 0 && moves.length % 2 === 0 && (solved.host || solved.guest)) {
+      res.phase = "over";
+      res.outcome = solved.host && solved.guest ? "draw" : solved[side] ? "win" : "lose";
+      return res;
+    }
+    if (r.surrender) {
+      res.phase = "over";
+      res.outcome = r.surrender === side ? "lose" : "win";
+      return res;
+    }
+    const next = moves.length % 2 === 0 ? r.first : other(r.first);
+    res.round = Math.floor(moves.length / 2) + 1;
+    res.myTurn = allDone && next === side;
+    res.waitingJudge = !allDone;
+    return res;
+  }
+
+  function makeCode(rng = Math.random) {
+    return String(Math.floor(rng() * 10000)).padStart(4, "0");
+  }
+
+  function newRoom(uid, now) { return { hostUid: uid, createdAt: now }; }
+  const STALE_MS = 24 * 3600 * 1000;
+
+  async function createRoom(db, uid, rng = Math.random) {
+    for (let i = 0; i < 8; i++) {
+      const code = makeCode(rng);
+      const r = await db.transact("rooms/" + code, (cur) => {
+        if (cur && !(cur.createdAt && db.clientNow() - cur.createdAt > STALE_MS)) return undefined;
+        return newRoom(uid, db.now());
+      });
+      if (r.committed) return code;
+    }
+    throw new Error("合言葉を作れませんでした。もう一度ためしてね");
+  }
+
+  async function joinRoom(db, uid, code) {
+    if (!/^[0-9]{4}$/.test(code)) throw new Error("合言葉は4けたの数字だよ");
+    const host = await db.get("rooms/" + code + "/hostUid");
+    if (!host) throw new Error("その合言葉の部屋はありません");
+    if (host === uid) throw new Error("自分の部屋には入れません");
+    const r = await db.transact("rooms/" + code + "/guestUid", (cur) => (cur === null || cur === undefined || cur === uid ? uid : undefined));
+    if (!r.committed) throw new Error("その部屋はもう2人そろっています");
+  }
+
+  function makeClient(db, code, side, judge, onState, rng = Math.random) {
+    const base = "rooms/" + code;
+    let room = null, secret = null, revealed = false, firstAsked = false;
+    const judging = new Set();
+    function react() {
+      if (!room) return;
+      const d = derive(room, side);
+      if (side === "host" && room.ready && room.ready.host && room.ready.guest && !room.first && !firstAsked) {
+        firstAsked = true;
+        db.transact(base + "/first", (cur) => cur || (rng() < 0.5 ? "host" : "guest"));
+      }
+      if (d.needJudge && secret && !judging.has(d.needJudge.k)) {
+        judging.add(d.needJudge.k);
+        const r = judge(d.needJudge.guess.split("").map(Number), secret);
+        db.set(base + "/moves/" + d.needJudge.k + "/result", { hit: r.hit, blow: r.blow });
+      }
+      if (d.phase === "over" && secret && !revealed) { revealed = true; db.set(base + "/reveal/" + side, secret.join("")); }
+    }
+    db.onDisconnectSet(base + "/left/" + side, true);
+    const unsub = db.watch(base, (r) => { room = r; react(); onState(derive(r, side), r); });
+    return {
+      setSecret(s) { secret = s.slice(); db.set(base + "/ready/" + side, true); react(); },
+      hasSecret() { return !!secret; },
+      call(guess) {
+        const d = derive(room, side);
+        if (d.phase !== "play" || !d.myTurn) return false;
+        db.set(base + "/moves/" + d.moves.length, { by: side, guess: guess.join("") });
+        return true;
+      },
+      skip() {
+        const d = derive(room, side);
+        if (d.phase !== "play" || !d.myTurn) return false;
+        db.set(base + "/moves/" + d.moves.length, { by: side, skip: true });
+        return true;
+      },
+      surrender() { if (room && !room.surrender) db.set(base + "/surrender", side); },
+      leave() { db.set(base + "/left/" + side, true); unsub(); }
+    };
+  }
+
+  const api = { derive, makeCode, other, moveList, createRoom, joinRoom, makeClient, STALE_MS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.H1B_ONLINE = api;
+})(typeof window !== "undefined" ? window : this);

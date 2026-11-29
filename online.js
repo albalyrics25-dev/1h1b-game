@@ -1,0 +1,134 @@
+const O = window.H1B_ONLINE, H = window.H1B;
+const $ = (id) => document.getElementById(id);
+const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
+const TURN_SECONDS = 60;
+
+function show(id) { document.querySelectorAll(".screen").forEach((s) => { s.hidden = s.id !== id; }); window.scrollTo(0, 0); }
+function err(t) { $("ol-err").textContent = t || ""; }
+
+async function firebaseDb(config) {
+  const [{ initializeApp }, A, D] = await Promise.all([import(FB + "firebase-app.js"), import(FB + "firebase-auth.js"), import(FB + "firebase-database.js")]);
+  const app = initializeApp(config);
+  const cred = await A.signInAnonymously(A.getAuth(app));
+  const db = D.getDatabase(app), r = (p) => D.ref(db, p);
+  return {
+    uid: cred.user.uid,
+    now: () => D.serverTimestamp(), clientNow: () => Date.now(),
+    get: async (p) => (await D.get(r(p))).val(),
+    set: (p, v) => D.set(r(p), v),
+    transact: async (p, fn) => { const t = await D.runTransaction(r(p), (cur) => fn(cur)); return { committed: t.committed, value: t.snapshot.val() }; },
+    watch: (p, cb) => D.onValue(r(p), (s) => cb(s.val())),
+    onDisconnectSet: (p, v) => D.onDisconnect(r(p)).set(v)
+  };
+}
+
+let dbp = null;
+function getDb() {
+  if (window.__OL_TEST_DB) return (dbp = dbp || window.__OL_TEST_DB());
+  if (!window.H1B_FIREBASE_CONFIG) return Promise.reject(new Error("準備中です（Firebaseの設定がまだ入っていません）"));
+  return (dbp = dbp || firebaseDb(window.H1B_FIREBASE_CONFIG));
+}
+
+function renderSlots(id, input) {
+  const box = $(id); box.innerHTML = "";
+  for (let i = 0; i < 4; i++) { const d = document.createElement("div"); d.className = "slot" + (input[i] === undefined ? " empty" : ""); d.textContent = input[i] ?? "＿"; box.appendChild(d); }
+}
+function keypad(kind, get, onChange, msg) {
+  const pad = document.querySelector(`[data-ol-keypad="${kind}"]`);
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((n) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.dataset.n = n;
+    b.onclick = () => {
+      const a = get(); if (!a) return;
+      if (a.length >= 4) return msg("4桁まで入力できます");
+      if (a.includes(n)) return msg("同じ数字は使えません");
+      if (!a.length && n === 0) return msg("先頭に0は使えません");
+      a.push(n); msg(""); onChange();
+    };
+    pad.appendChild(b);
+  });
+  const back = document.createElement("button"); back.type = "button"; back.textContent = "↩ 1つ消す"; back.className = "wide";
+  back.onclick = () => { const a = get(); if (a && a.length) { a.pop(); onChange(); } };
+  const clear = document.createElement("button"); clear.type = "button"; clear.textContent = "全消し"; clear.className = "wide clear";
+  clear.onclick = () => { const a = get(); if (a) { a.length = 0; onChange(); } };
+  pad.append(back, clear);
+}
+function markUsed(kind, a) { document.querySelectorAll(`[data-ol-keypad="${kind}"] button[data-n]`).forEach((b) => b.classList.toggle("used", a.includes(Number(b.dataset.n)))); }
+
+let secretIn = [], guessIn = [], client = null, state = null, mySecret = null, timerId = null, timeLeft = 0, timerKey = "";
+keypad("secret", () => (mySecret ? null : secretIn), () => { renderSlots("ol-secret-slots", secretIn); markUsed("secret", secretIn); }, (t) => { $("ol-secret-msg").textContent = t; });
+keypad("guess", () => (state && state.myTurn ? guessIn : null), () => { renderSlots("ol-guess-slots", guessIn); markUsed("guess", guessIn); }, (t) => { $("ol-play-msg").textContent = t; });
+renderSlots("ol-secret-slots", secretIn); renderSlots("ol-guess-slots", guessIn);
+
+async function start(side, code, db) {
+  $("ol-code").textContent = code;
+  client = O.makeClient(db, code, side, H.judge, (d) => { state = d; render(d); });
+  show(side === "host" ? "ol-wait" : "ol-secret");
+}
+$("ol-create").onclick = async () => {
+  err(""); $("ol-create").disabled = true;
+  try { const db = await getDb(); const code = await O.createRoom(db, db.uid); await start("host", code, db); }
+  catch (e) { err(e.message || "うまくいきませんでした"); }
+  $("ol-create").disabled = false;
+};
+$("ol-join").onclick = async () => {
+  err(""); const code = $("ol-code-in").value.trim();
+  try { const db = await getDb(); await O.joinRoom(db, db.uid, code); await start("guest", code, db); }
+  catch (e) { err(e.message || "うまくいきませんでした"); }
+};
+document.querySelectorAll("[data-ol-quit]").forEach((b) => (b.onclick = () => { if (client) client.leave(); location.href = "online.html"; }));
+
+$("ol-secret-random").onclick = () => { if (mySecret) return; secretIn = H.makeSecret(); renderSlots("ol-secret-slots", secretIn); markUsed("secret", secretIn); };
+$("ol-secret-ok").onclick = () => {
+  if (mySecret) return;
+  if (!H.isValid(secretIn)) { $("ol-secret-msg").textContent = "4桁の秘密の数字を決めてね"; return; }
+  mySecret = secretIn.slice(); client.setSecret(mySecret);
+  $("ol-secret-wait").hidden = false; $("ol-secret-ok").disabled = true; $("ol-secret-random").disabled = true;
+  $("ol-my-secret").textContent = mySecret.join("");
+};
+$("ol-call").onclick = () => {
+  if (!state || !state.myTurn) return;
+  if (guessIn.length !== 4) { $("ol-play-msg").textContent = "4桁入力してね！"; return; }
+  if (client.call(guessIn)) { guessIn = []; renderSlots("ol-guess-slots", guessIn); markUsed("guess", guessIn); $("ol-play-msg").textContent = ""; }
+};
+$("ol-giveup").onclick = () => { if (confirm("あきらめますか？（負けになります）")) client.surrender(); };
+
+function hist(id, list) {
+  const ol = $(id); ol.innerHTML = "";
+  list.forEach((h, i) => {
+    const li = document.createElement("li");
+    if (h.result && h.result.hit === 4) li.className = "solved";
+    li.innerHTML = h.skip ? `<span class="n">${i + 1}</span><span class="g">時間切れ</span><span class="r">—</span>`
+      : `<span class="n">${i + 1}</span><span class="g">${h.guess.join("")}</span><span class="r">${h.result ? `<span class="hit">${h.result.hit}H</span> <span class="blow">${h.result.blow}B</span>` : "判定中…"}</span>`;
+    ol.appendChild(li);
+  });
+  ol.scrollTop = ol.scrollHeight;
+}
+function stopTimer() { clearInterval(timerId); timerId = null; timerKey = ""; }
+function render(d) {
+  if (d.phase === "waiting") { show("ol-wait"); return; }
+  if (d.left && d.phase !== "over") { stopTimer(); $("ol-result").textContent = "相手が抜けました"; $("ol-result-detail").textContent = "通信が切れたか、相手がやめました。"; show("ol-over"); return; }
+  if (d.phase === "secret") { show("ol-secret"); return; }
+  if (d.phase === "play") {
+    show("ol-play");
+    $("ol-round").textContent = `ラウンド ${d.round}`;
+    $("ol-turn").textContent = d.myTurn ? "あなたのターン" : d.waitingJudge ? "判定中…" : "相手が考え中…";
+    $("ol-call").disabled = !d.myTurn;
+    hist("ol-hist-me", d.myHist); hist("ol-hist-op", d.oppHist);
+    const key = d.myTurn ? "t" + d.moves.length : "";
+    if (key !== timerKey) {
+      stopTimer(); timerKey = key;
+      if (key) {
+        timeLeft = TURN_SECONDS; $("ol-timer").textContent = "⏱ " + timeLeft;
+        timerId = setInterval(() => { timeLeft--; $("ol-timer").textContent = "⏱ " + timeLeft; if (timeLeft <= 0) { stopTimer(); guessIn = []; renderSlots("ol-guess-slots", guessIn); client.skip(); $("ol-play-msg").textContent = "時間切れ！ターンはスキップ"; } }, 1000);
+      } else $("ol-timer").textContent = "⏱ --";
+    }
+    return;
+  }
+  if (d.phase === "over") {
+    stopTimer();
+    $("ol-result").textContent = { win: "🎉 勝ち！", lose: "負け…", draw: "引き分け" }[d.outcome];
+    $("ol-result-detail").textContent = d.oppSecret ? `相手の数字は ${d.oppSecret}（ラウンド ${Math.max(1, Math.ceil(d.moves.length / 2))}）` : "相手の数字を受け取っています…";
+    show("ol-over");
+  }
+}
+window.__ol = { state: () => state };
