@@ -14,6 +14,8 @@
     .ol-input { font: inherit; font-size: 32px; letter-spacing: 8px; width: 7em; text-align: center; padding: 6px; border-radius: 10px; border: 2px solid #c9a06a; }
     .ol-note { font-size: 13px; color: var(--chalk-dim); }
     .ol-err { color: #f28b82; min-height: 1.4em; }
+    .ol-away { background: #fff4d6; color: #6a4a10; border-radius: 10px; padding: 8px; margin: 0 0 8px; font-size: 14px; text-align: center; }
+    .ol-away[hidden] { display: none; }
     .ol-big { font-size: 40px; font-weight: 700; margin: 8px 0; }
     #ol-play .histories { min-height: 180px; }
   </style>
@@ -32,6 +34,8 @@
       <p class="ol-note">※テスト版です。やり取りするのは合言葉・コールした数字・H/Bの結果だけです（Googleのサーバー〔Firebase〕を通ります）。自分の秘密の数字は、対戦が終わるまで相手に送られません。</p>
       <a class="btn ghost" href="./">ゲームのトップへ</a>
     </section>
+
+    <p class="ol-away" id="ol-away" hidden></p>
 
     <section class="screen" id="ol-wait" hidden>
       <h2>部屋ができました</h2>
@@ -68,12 +72,13 @@
       <div class="keypad" data-ol-keypad="guess"></div>
       <button class="btn primary" id="ol-call" type="button">コールする</button>
       <button class="btn ghost tiny" id="ol-giveup" type="button">あきらめる</button>
+      <p class="ol-note">別のアプリに切り替えても、このページに戻れば続きから遊べます</p>
     </section>
 
     <section class="screen" id="ol-over" hidden>
       <p class="ol-big" id="ol-result"></p>
       <p id="ol-result-detail"></p>
-      <a class="btn primary" href="online.html">もう一度（新しい合言葉）</a>
+      <button class="btn primary" id="ol-back" type="button">もう一度（新しい合言葉）</button>
       <a class="btn ghost" href="./">ゲームのトップへ</a>
     </section>
 

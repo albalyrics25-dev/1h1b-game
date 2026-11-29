@@ -18,7 +18,7 @@ async function firebaseDb(config) {
     set: (p, v) => D.set(r(p), v),
     transact: async (p, fn) => { const t = await D.runTransaction(r(p), (cur) => fn(cur)); return { committed: t.committed, value: t.snapshot.val() }; },
     watch: (p, cb) => D.onValue(r(p), (s) => cb(s.val())),
-    onDisconnectSet: (p, v) => D.onDisconnect(r(p)).set(v)
+    presence: (p) => D.onValue(r(".info/connected"), (s) => { if (s.val() === true) { D.onDisconnect(r(p)).set(false); D.set(r(p), true); } })
   };
 }
 
@@ -59,11 +59,33 @@ keypad("secret", () => (mySecret ? null : secretIn), () => { renderSlots("ol-sec
 keypad("guess", () => (state && state.myTurn ? guessIn : null), () => { renderSlots("ol-guess-slots", guessIn); markUsed("guess", guessIn); }, (t) => { $("ol-play-msg").textContent = t; });
 renderSlots("ol-secret-slots", secretIn); renderSlots("ol-guess-slots", guessIn);
 
-async function start(side, code, db) {
+const RESUME_KEY = "lblia_1h1b_online_v1";
+function saveResume(o) { try { localStorage.setItem(RESUME_KEY, JSON.stringify(o)); } catch (e) {  } }
+function loadResume() { try { return JSON.parse(localStorage.getItem(RESUME_KEY) || "null"); } catch (e) { return null; } }
+function clearResume() { try { localStorage.removeItem(RESUME_KEY); } catch (e) {  } }
+
+async function start(side, code, db, secret) {
   $("ol-code").textContent = code;
+  saveResume({ code, side, secret: secret || null, at: Date.now() });
   client = O.makeClient(db, code, side, H.judge, (d) => { state = d; render(d); });
+  if (secret) { mySecret = secret.slice(); client.setSecret(mySecret); markSecretDone(); }
   show(side === "host" ? "ol-wait" : "ol-secret");
 }
+function markSecretDone() {
+  $("ol-secret-wait").hidden = false; $("ol-secret-ok").disabled = true; $("ol-secret-random").disabled = true;
+  $("ol-my-secret").textContent = mySecret.join(""); secretIn = mySecret.slice(); renderSlots("ol-secret-slots", secretIn);
+}
+(async () => {
+  const sv = loadResume();
+  if (!sv || Date.now() - sv.at > 6 * 3600 * 1000) return clearResume();
+  try {
+    const db = await getDb();
+    const room = await db.get("rooms/" + sv.code);
+    const mine = room && (sv.side === "host" ? room.hostUid : room.guestUid) === db.uid;
+    if (!mine || (room.quit && (room.quit.host || room.quit.guest))) return clearResume();
+    await start(sv.side, sv.code, db, sv.secret);
+  } catch (e) {  }
+})();
 $("ol-create").onclick = async () => {
   err(""); $("ol-create").disabled = true;
   try { const db = await getDb(); const code = await O.createRoom(db, db.uid); await start("host", code, db); }
@@ -75,15 +97,14 @@ $("ol-join").onclick = async () => {
   try { const db = await getDb(); await O.joinRoom(db, db.uid, code); await start("guest", code, db); }
   catch (e) { err(e.message || "うまくいきませんでした"); }
 };
-document.querySelectorAll("[data-ol-quit]").forEach((b) => (b.onclick = () => { if (client) client.leave(); location.href = "online.html"; }));
+document.querySelectorAll("[data-ol-quit]").forEach((b) => (b.onclick = () => { if (client) client.leave(); clearResume(); location.href = "online.html"; }));
 
 $("ol-secret-random").onclick = () => { if (mySecret) return; secretIn = H.makeSecret(); renderSlots("ol-secret-slots", secretIn); markUsed("secret", secretIn); };
 $("ol-secret-ok").onclick = () => {
   if (mySecret) return;
   if (!H.isValid(secretIn)) { $("ol-secret-msg").textContent = "4桁の秘密の数字を決めてね"; return; }
-  mySecret = secretIn.slice(); client.setSecret(mySecret);
-  $("ol-secret-wait").hidden = false; $("ol-secret-ok").disabled = true; $("ol-secret-random").disabled = true;
-  $("ol-my-secret").textContent = mySecret.join("");
+  mySecret = secretIn.slice(); client.setSecret(mySecret); markSecretDone();
+  const sv = loadResume(); if (sv) saveResume(Object.assign(sv, { secret: mySecret }));
 };
 $("ol-call").onclick = () => {
   if (!state || !state.myTurn) return;
@@ -91,6 +112,7 @@ $("ol-call").onclick = () => {
   if (client.call(guessIn)) { guessIn = []; renderSlots("ol-guess-slots", guessIn); markUsed("guess", guessIn); $("ol-play-msg").textContent = ""; }
 };
 $("ol-giveup").onclick = () => { if (confirm("あきらめますか？（負けになります）")) client.surrender(); };
+$("ol-back").onclick = () => { clearResume(); location.href = "online.html"; };
 
 function hist(id, list) {
   const ol = $(id); ol.innerHTML = "";
@@ -106,7 +128,9 @@ function hist(id, list) {
 function stopTimer() { clearInterval(timerId); timerId = null; timerKey = ""; }
 function render(d) {
   if (d.phase === "waiting") { show("ol-wait"); return; }
-  if (d.left && d.phase !== "over") { stopTimer(); $("ol-result").textContent = "相手が抜けました"; $("ol-result-detail").textContent = "通信が切れたか、相手がやめました。"; show("ol-over"); return; }
+  if (d.left && d.phase !== "over") { stopTimer(); clearResume(); $("ol-result").textContent = "相手がやめました"; $("ol-result-detail").textContent = "相手が「やめる」を押しました。"; show("ol-over"); return; }
+  const away = d.oppOnline ? "" : "📡 相手の通信が切れています。戻ってくるのを待っています…";
+  $("ol-away").textContent = away; $("ol-away").hidden = !away;
   if (d.phase === "secret") { show("ol-secret"); return; }
   if (d.phase === "play") {
     show("ol-play");
@@ -125,7 +149,7 @@ function render(d) {
     return;
   }
   if (d.phase === "over") {
-    stopTimer();
+    stopTimer(); clearResume(); $("ol-away").hidden = true;
     $("ol-result").textContent = { win: "🎉 勝ち！", lose: "負け…", draw: "引き分け" }[d.outcome];
     $("ol-result-detail").textContent = d.oppSecret ? `相手の数字は ${d.oppSecret}（ラウンド ${Math.max(1, Math.ceil(d.moves.length / 2))}）` : "相手の数字を受け取っています…";
     show("ol-over");

@@ -13,7 +13,8 @@
     const moves = moveList(r);
     const res = {
       phase: "waiting",
-      left: !!(r.left && r.left[other(side)]),
+      left: !!(r.quit && r.quit[other(side)]),
+      oppOnline: !(r.online && r.online[other(side)] === false),
       first: r.first || null,
       moves,
       myHist: [], oppHist: [],
@@ -98,7 +99,7 @@
       }
       if (d.phase === "over" && secret && !revealed) { revealed = true; db.set(base + "/reveal/" + side, secret.join("")); }
     }
-    db.onDisconnectSet(base + "/left/" + side, true);
+    db.presence(base + "/online/" + side);
     const unsub = db.watch(base, (r) => { room = r; react(); onState(derive(r, side), r); });
     return {
       setSecret(s) { secret = s.slice(); db.set(base + "/ready/" + side, true); react(); },
@@ -116,7 +117,7 @@
         return true;
       },
       surrender() { if (room && !room.surrender) db.set(base + "/surrender", side); },
-      leave() { db.set(base + "/left/" + side, true); unsub(); }
+      leave() { db.set(base + "/quit/" + side, true); unsub(); }
     };
   }
 
