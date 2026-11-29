@@ -58,6 +58,18 @@
       <button class="btn ghost" data-ol-quit type="button">やめる</button>
     </section>
 
+    <section class="screen" id="ol-dice" hidden>
+      <h2>先攻・後攻を決めよう</h2>
+      <div class="dice-row">
+        <div><p>あなた</p><div class="die" id="ol-die-me">?</div></div>
+        <div class="vs">VS</div>
+        <div><p>相手</p><div class="die" id="ol-die-op">?</div></div>
+      </div>
+      <p class="msg big" id="ol-dice-msg"></p>
+      <button class="btn primary" id="ol-start" type="button" hidden>対戦スタート</button>
+      <p id="ol-start-wait" hidden>相手が「対戦スタート」を押すのを待っています…</p>
+    </section>
+
     <section class="screen" id="ol-play" hidden>
       <div class="turn-box">
         <span class="turn" id="ol-turn">あなたのターン</span>

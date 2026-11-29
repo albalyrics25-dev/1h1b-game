@@ -122,6 +122,27 @@ $("ol-call").onclick = () => {
 $("ol-giveup").onclick = () => { if (confirm("あきらめますか？（負けになります）")) client.surrender(); };
 $("ol-back").onclick = () => { clearResume(); location.href = "online.html"; };
 
+let diceShown = false;
+function showDice(d) {
+  show("ol-dice");
+  const me = d.dice[info.side], op = d.dice[info.side === "host" ? "guest" : "host"];
+  const done = () => {
+    $("ol-die-me").textContent = me; $("ol-die-op").textContent = op;
+    $("ol-dice-msg").textContent = d.first === info.side ? "あなたが先攻！" : "相手が先攻！";
+    $("ol-start").hidden = d.iStarted; $("ol-start-wait").hidden = !d.iStarted;
+  };
+  if (diceShown) return done();
+  diceShown = true; $("ol-start").hidden = true; $("ol-start-wait").hidden = true; $("ol-dice-msg").textContent = "";
+  let n = 0; const dm = $("ol-die-me"), dp = $("ol-die-op");
+  dm.classList.add("rolling"); dp.classList.add("rolling");
+  const spin = setInterval(() => {
+    dm.textContent = 1 + Math.floor(Math.random() * 6); dp.textContent = 1 + Math.floor(Math.random() * 6);
+    if (++n < 12) return;
+    clearInterval(spin); dm.classList.remove("rolling"); dp.classList.remove("rolling"); done();
+  }, 70);
+}
+$("ol-start").onclick = () => { client.start(); $("ol-start").hidden = true; $("ol-start-wait").hidden = false; };
+
 function hist(id, list) {
   const ol = $(id); ol.innerHTML = "";
   list.forEach((h, i) => {
@@ -140,6 +161,7 @@ function render(d) {
   const away = d.oppOnline ? "" : "📡 相手の通信が切れています。戻ってくるのを待っています…";
   $("ol-away").textContent = away; $("ol-away").hidden = !away;
   if (d.phase === "secret") { show("ol-secret"); return; }
+  if (d.phase === "dice") { showDice(d); return; }
   if (d.phase === "play") {
     show("ol-play");
     $("ol-round").textContent = `ラウンド ${d.round}`;

@@ -15,7 +15,9 @@
       phase: "waiting",
       left: !!(r.quit && r.quit[other(side)]),
       oppOnline: !(r.online && r.online[other(side)] === false),
-      first: r.first || null,
+      first: r.first || (r.dice && r.dice.host !== r.dice.guest ? (r.dice.host > r.dice.guest ? "host" : "guest") : null),
+      dice: r.dice || null,
+      iStarted: !!(r.start && r.start[side]),
       moves,
       myHist: [], oppHist: [],
       round: Math.floor(moves.length / 2) + 1,
@@ -25,7 +27,8 @@
       oppSecret: r.reveal ? r.reveal[other(side)] || null : null
     };
     if (!r.guestUid) return res;
-    if (!(r.ready && r.ready.host && r.ready.guest) || !r.first) { res.phase = "secret"; return res; }
+    if (!(r.ready && r.ready.host && r.ready.guest) || !res.first) { res.phase = "secret"; return res; }
+    if (!(r.start && r.start.host && r.start.guest) && !(r.moves)) { res.phase = "dice"; return res; }
     res.phase = "play";
     let solved = { host: false, guest: false }, allDone = true;
     moves.forEach((mv, k) => {
@@ -48,7 +51,7 @@
       res.outcome = r.surrender === side ? "lose" : "win";
       return res;
     }
-    const next = moves.length % 2 === 0 ? r.first : other(r.first);
+    const next = moves.length % 2 === 0 ? res.first : other(res.first);
     res.round = Math.floor(moves.length / 2) + 1;
     res.myTurn = allDone && next === side;
     res.waitingJudge = !allDone;
@@ -91,9 +94,10 @@
     function react() {
       if (!room) return;
       const d = derive(room, side);
-      if (side === "host" && room.ready && room.ready.host && room.ready.guest && !room.first && !firstAsked) {
+      if (side === "host" && room.ready && room.ready.host && room.ready.guest && !room.first && !room.dice && !firstAsked) {
         firstAsked = true;
-        db.transact(base + "/first", (cur) => cur || (rng() < 0.5 ? "host" : "guest"));
+        const a = 1 + Math.floor(rng() * 6); let b = 1 + Math.floor(rng() * 5); if (b >= a) b++;
+        db.transact(base + "/dice", (cur) => cur || { host: a, guest: b });
       }
       if (d.needJudge && secret && !(judging.has(d.needJudge.k) && db.clientNow() - judging.get(d.needJudge.k) < 4000)) {
         judging.set(d.needJudge.k, db.clientNow());
@@ -113,6 +117,7 @@
     return {
       setSecret(s) { secret = s.slice(); put(base + "/secrets/" + side, secret.join("")); put(base + "/ready/" + side, true); react(); },
       hasSecret() { return !!secret; },
+      start() { put(base + "/start/" + side, true); },
       call(guess) {
         const d = derive(room, side);
         if (d.phase !== "play" || !d.myTurn) return false;
