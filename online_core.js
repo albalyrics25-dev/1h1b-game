@@ -17,6 +17,7 @@
       oppOnline: !(r.online && r.online[other(side)] === false),
       first: r.first || (r.dice && r.dice.host !== r.dice.guest ? (r.dice.host > r.dice.guest ? "host" : "guest") : null),
       dice: r.dice || null,
+      oppName: (r.names && typeof r.names[other(side)] === "string" ? r.names[other(side)] : "").slice(0, 8),
       iStarted: !!(r.start && r.start[side]),
       moves,
       myHist: [], oppHist: [],
@@ -118,6 +119,7 @@
       setSecret(s) { secret = s.slice(); put(base + "/secrets/" + side, secret.join("")); put(base + "/ready/" + side, true); react(); },
       hasSecret() { return !!secret; },
       start() { put(base + "/start/" + side, true); },
+      setName(n) { n = String(n || "").trim().slice(0, 8); if (n) put(base + "/names/" + side, n); },
       call(guess) {
         const d = derive(room, side);
         if (d.phase !== "play" || !d.myTurn) return false;

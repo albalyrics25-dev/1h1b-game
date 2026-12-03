@@ -76,6 +76,7 @@ async function start(side, code, db, secret) {
   saveResume({ code, side, secret: secret || null, at: Date.now() });
   info.side = side; info.code = code; info.uid = db.uid; showInfo();
   client = O.makeClient(db, code, side, H.judge, (d) => { state = d; render(d); }, Math.random, showErr);
+  try { client.setName(localStorage.getItem("lblia_1h1b_name_v1") || ""); } catch (e) {  }
   if (secret) { mySecret = secret.slice(); client.setSecret(mySecret); markSecretDone(); }
   show(side === "host" ? "ol-wait" : "ol-secret");
 }
@@ -122,13 +123,16 @@ $("ol-call").onclick = () => {
 $("ol-giveup").onclick = () => { if (confirm("あきらめますか？（負けになります）")) client.surrender(); };
 $("ol-back").onclick = () => { clearResume(); location.href = "online.html"; };
 
+const opp = (d) => (d && d.oppName) || "相手";
+
 let diceShown = false;
 function showDice(d) {
   show("ol-dice");
   const me = d.dice[info.side], op = d.dice[info.side === "host" ? "guest" : "host"];
+  $("ol-dice-opp-name").textContent = opp(d);
   const done = () => {
     $("ol-die-me").textContent = me; $("ol-die-op").textContent = op;
-    $("ol-dice-msg").textContent = d.first === info.side ? "あなたが先攻！" : "相手が先攻！";
+    $("ol-dice-msg").textContent = d.first === info.side ? "あなたが先攻！" : `${opp(d)}が先攻！`;
     $("ol-start").hidden = d.iStarted; $("ol-start-wait").hidden = !d.iStarted;
   };
   if (diceShown) return done();
@@ -158,14 +162,15 @@ function stopTimer() { clearInterval(timerId); timerId = null; timerKey = ""; }
 function render(d) {
   if (d.phase === "waiting") { show("ol-wait"); return; }
   if (d.left && d.phase !== "over") { stopTimer(); clearResume(); $("ol-result").textContent = "相手がやめました"; $("ol-result-detail").textContent = "相手が「やめる」を押しました。"; show("ol-over"); return; }
-  const away = d.oppOnline ? "" : "📡 相手の通信が切れています。戻ってくるのを待っています…";
+  const away = d.oppOnline ? "" : `📡 ${opp(d)}の通信が切れています。戻ってくるのを待っています…`;
   $("ol-away").textContent = away; $("ol-away").hidden = !away;
   if (d.phase === "secret") { show("ol-secret"); return; }
   if (d.phase === "dice") { showDice(d); return; }
   if (d.phase === "play") {
     show("ol-play");
     $("ol-round").textContent = `ラウンド ${d.round}`;
-    $("ol-turn").textContent = d.myTurn ? "あなたのターン" : d.waitingJudge ? "判定中…" : "相手が考え中…";
+    $("ol-turn").textContent = d.myTurn ? "あなたのターン" : d.waitingJudge ? "判定中…" : `${opp(d)}が考え中…`;
+    $("ol-hist-op-title").textContent = `${opp(d)}のコール`;
     $("ol-call").disabled = !d.myTurn;
     hist("ol-hist-me", d.myHist); hist("ol-hist-op", d.oppHist);
     const key = d.myTurn ? "t" + d.moves.length : "";
@@ -181,7 +186,7 @@ function render(d) {
   if (d.phase === "over") {
     stopTimer(); clearResume(); $("ol-away").hidden = true;
     $("ol-result").textContent = { win: "🎉 勝ち！", lose: "負け…", draw: "引き分け" }[d.outcome];
-    $("ol-result-detail").textContent = d.oppSecret ? `相手の数字は ${d.oppSecret}（ラウンド ${Math.max(1, Math.ceil(d.moves.length / 2))}）` : "相手の数字を受け取っています…";
+    $("ol-result-detail").textContent = d.oppSecret ? `${opp(d)}の数字は ${d.oppSecret}（ラウンド ${Math.max(1, Math.ceil(d.moves.length / 2))}）` : "相手の数字を受け取っています…";
     show("ol-over");
   }
 }
