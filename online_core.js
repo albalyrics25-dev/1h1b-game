@@ -18,6 +18,7 @@
       first: r.first || (r.dice && r.dice.host !== r.dice.guest ? (r.dice.host > r.dice.guest ? "host" : "guest") : null),
       dice: r.dice || null,
       oppName: (r.names && typeof r.names[other(side)] === "string" ? r.names[other(side)] : "").slice(0, 8),
+      oppFairy: (r.fairies && typeof r.fairies[other(side)] === "string" ? r.fairies[other(side)] : "").slice(0, 12),
       iStarted: !!(r.start && r.start[side]),
       moves,
       myHist: [], oppHist: [],
@@ -120,6 +121,7 @@
       hasSecret() { return !!secret; },
       start() { put(base + "/start/" + side, true); },
       setName(n) { n = String(n || "").trim().slice(0, 8); if (n) put(base + "/names/" + side, n); },
+      setFairy(id) { id = String(id || "").slice(0, 12); if (/^[a-z]+$/.test(id)) put(base + "/fairies/" + side, id); },
       call(guess) {
         const d = derive(room, side);
         if (d.phase !== "play" || !d.myTurn) return false;

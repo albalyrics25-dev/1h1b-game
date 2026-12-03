@@ -76,7 +76,7 @@ async function start(side, code, db, secret) {
   saveResume({ code, side, secret: secret || null, at: Date.now() });
   info.side = side; info.code = code; info.uid = db.uid; showInfo();
   client = O.makeClient(db, code, side, H.judge, (d) => { state = d; render(d); }, Math.random, showErr);
-  try { client.setName(localStorage.getItem("lblia_1h1b_name_v1") || ""); } catch (e) {  }
+  try { client.setName(localStorage.getItem("lblia_1h1b_name_v1") || ""); client.setFairy(myFairy().id); } catch (e) {  }
   if (secret) { mySecret = secret.slice(); client.setSecret(mySecret); markSecretDone(); }
   show(side === "host" ? "ol-wait" : "ol-secret");
 }
@@ -125,6 +125,25 @@ $("ol-back").onclick = () => { clearResume(); location.href = "online.html"; };
 
 const opp = (d) => (d && d.oppName) || "相手";
 
+const C = window.H1B_CHARS || { FAIRIES: [] };
+const SND = window.H1B_SOUND || { play() {}, setEnabled() {}, isEnabled: () => false };
+const BGM = window.H1B_BGM || { setScene() {}, setEnabled() {}, jingle() {}, stopJingle() {}, prepareJingles() {} };
+function fairyById(id) { return C.FAIRIES.find((f) => f.id === id && f.image) || null; }
+function myFairy() { let id = ""; try { id = localStorage.getItem("lblia_1h1b_partner_v1") || ""; } catch (e) {  } return fairyById(id) || C.FAIRIES[0] || { id: "" }; }
+function fairyIcon(el, f) {
+  el.innerHTML = ""; if (!f || !f.icon) return;
+  const img = document.createElement("img"); img.src = f.icon; img.alt = f.name; if (f.iconShift) img.style.transform = f.iconShift; el.appendChild(img);
+}
+function pickLine(f, kind) {
+  const list = ((f.talk && f.talk[kind]) || []).filter((l) => !/\{名前\}/.test(l)).concat(f.lines && f.lines[kind] ? [f.lines[kind]] : []);
+  return list.length ? list[Math.floor(Math.random() * list.length)] : "";
+}
+function renderSound() { const on = SND.isEnabled(); $("ol-sound").textContent = on ? "🔊" : "🔇"; $("ol-sound").setAttribute("aria-label", on ? "音をオフにする" : "音をオンにする"); }
+$("ol-sound").onclick = () => { const on = !SND.isEnabled(); SND.setEnabled(on); BGM.setEnabled(on); renderSound(); };
+renderSound();
+BGM.setScene("main");
+let lastSeen = 0;
+
 let diceShown = false;
 function showDice(d) {
   show("ol-dice");
@@ -135,17 +154,29 @@ function showDice(d) {
     $("ol-dice-msg").textContent = d.first === info.side ? "あなたが先攻！" : `${opp(d)}が先攻！`;
     $("ol-start").hidden = d.iStarted; $("ol-start-wait").hidden = !d.iStarted;
   };
-  if (diceShown) return done();
+  if (diceShown) return diceRolled ? done() : undefined;
   diceShown = true; $("ol-start").hidden = true; $("ol-start-wait").hidden = true; $("ol-dice-msg").textContent = "";
+  $("ol-roll").hidden = false; $("ol-die-me").textContent = "?"; $("ol-die-op").textContent = "?";
+  rollDone = done;
+}
+let diceRolled = false, rollDone = null;
+$("ol-roll").onclick = () => {
+  $("ol-roll").hidden = true; diceRolled = true;
   let n = 0; const dm = $("ol-die-me"), dp = $("ol-die-op");
   dm.classList.add("rolling"); dp.classList.add("rolling");
   const spin = setInterval(() => {
-    dm.textContent = 1 + Math.floor(Math.random() * 6); dp.textContent = 1 + Math.floor(Math.random() * 6);
+    dm.textContent = 1 + Math.floor(Math.random() * 6); dp.textContent = 1 + Math.floor(Math.random() * 6); SND.play("dice");
     if (++n < 12) return;
-    clearInterval(spin); dm.classList.remove("rolling"); dp.classList.remove("rolling"); done();
+    clearInterval(spin); dm.classList.remove("rolling"); dp.classList.remove("rolling"); SND.play("diceEnd");
+    if (state && state.phase === "dice") showDice(state); else if (rollDone) rollDone();
   }, 70);
-}
+};
 $("ol-start").onclick = () => { client.start(); $("ol-start").hidden = true; $("ol-start-wait").hidden = false; };
+
+function toast(big, small) {
+  const t = $("ol-toast"); t.innerHTML = `${big}<small>${small || ""}</small>`; t.hidden = false;
+  clearTimeout(toast.tid); toast.tid = setTimeout(() => { t.hidden = true; }, 2600);
+}
 
 function hist(id, list) {
   const ol = $(id); ol.innerHTML = "";
@@ -167,7 +198,15 @@ function render(d) {
   if (d.phase === "secret") { show("ol-secret"); return; }
   if (d.phase === "dice") { showDice(d); return; }
   if (d.phase === "play") {
+    if ($("ol-play").hidden) {
+      BGM.setScene("battle"); BGM.prepareJingles();
+      fairyIcon($("ol-fairy-me"), myFairy()); fairyIcon($("ol-fairy-op"), fairyById(d.oppFairy));
+      if (d.moves.length === 0) toast(d.myTurn ? "あなたが先攻！" : `${opp(d)}が先攻！`, d.myTurn ? "数字を入れてコールしよう" : "相手のコールを待とう");
+      lastSeen = d.moves.length;
+      timerKey = "start";
+    }
     show("ol-play");
+    for (; lastSeen < d.moves.length; lastSeen++) { const mv = d.moves[lastSeen]; if (mv.skip) SND.play("timeout"); else if (mv.result) SND.play(mv.result.hit === 4 ? "correct" : mv.by === info.side ? "result" : "cpu", mv.result.hit); else break; }
     $("ol-round").textContent = `ラウンド ${d.round}`;
     $("ol-turn").textContent = d.myTurn ? "あなたのターン" : d.waitingJudge ? "判定中…" : `${opp(d)}が考え中…`;
     $("ol-hist-op-title").textContent = `${opp(d)}のコール`;
@@ -178,13 +217,19 @@ function render(d) {
       stopTimer(); timerKey = key;
       if (key) {
         timeLeft = TURN_SECONDS; $("ol-timer").textContent = "⏱ " + timeLeft;
-        timerId = setInterval(() => { timeLeft--; $("ol-timer").textContent = "⏱ " + timeLeft; if (timeLeft <= 0) { stopTimer(); guessIn = []; renderSlots("ol-guess-slots", guessIn); client.skip(); $("ol-play-msg").textContent = "時間切れ！ターンはスキップ"; } }, 1000);
+        timerId = setInterval(() => { timeLeft--; $("ol-timer").textContent = "⏱ " + timeLeft; if (timeLeft > 0 && timeLeft <= 5) SND.play("tick"); if (timeLeft <= 0) { stopTimer(); guessIn = []; renderSlots("ol-guess-slots", guessIn); client.skip(); $("ol-play-msg").textContent = "時間切れ！ターンはスキップ"; } }, 1000);
       } else $("ol-timer").textContent = "⏱ --";
     }
     return;
   }
   if (d.phase === "over") {
     stopTimer(); clearResume(); $("ol-away").hidden = true;
+    if ($("ol-over").hidden) {
+      setTimeout(() => { if (d.outcome === "draw") SND.play("draw"); else if (SND.isEnabled()) BGM.jingle(d.outcome); }, 300);
+      const f = myFairy();
+      if (f.image) { $("ol-result-fairy").src = f.image; $("ol-result-fairy").alt = f.name; }
+      $("ol-result-line").textContent = f.image ? pickLine(f, d.outcome) : "";
+    }
     $("ol-result").textContent = { win: "🎉 勝ち！", lose: "負け…", draw: "引き分け" }[d.outcome];
     $("ol-result-detail").textContent = d.oppSecret ? `${opp(d)}の数字は ${d.oppSecret}（ラウンド ${Math.max(1, Math.ceil(d.moves.length / 2))}）` : "相手の数字を受け取っています…";
     show("ol-over");

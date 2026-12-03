@@ -16,6 +16,20 @@
     .ol-err { color: #f28b82; min-height: 1.4em; }
     .ol-away { background: #fff4d6; color: #6a4a10; border-radius: 10px; padding: 8px; margin: 0 0 8px; font-size: 14px; text-align: center; }
     .ol-away[hidden] { display: none; }
+    .ol-head { display: flex; justify-content: space-between; align-items: center; }
+    .ol-mode { font-size: 13px; background: rgba(0,0,0,0.25); border-radius: 8px; padding: 2px 8px; }
+    .ol-fairy { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; flex: none; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.4); }
+    .ol-fairy:empty { visibility: hidden; }
+    .ol-fairy img { width: 100%; height: 100%; object-fit: cover; }
+    .ol-toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 50; background: #fffdf2; color: #3b2614; border: 3px solid #f6d36b; border-radius: 16px; padding: 14px 22px; font-size: 22px; white-space: nowrap; min-width: 220px; font-weight: 700; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,0.5); animation: ol-pop 0.3s ease-out; }
+    .ol-toast[hidden] { display: none; }
+    .ol-toast small { display: block; font-size: 14px; font-weight: 400; white-space: normal; }
+    @keyframes ol-pop { from { transform: translate(-50%, -50%) scale(0.7); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+    .ol-result-fairy { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .ol-result-fairy img { height: 120px; }
+    .ol-result-fairy img:not([src]) { display: none; }
+    .ol-bubble { background: #fff; color: #3b2614; border-radius: 12px; padding: 6px 10px; font-size: 14px; max-width: 60%; }
+    .ol-bubble:empty { display: none; }
     .ol-info { font: 11px sans-serif; color: rgba(255,255,255,0.45); text-align: center; margin: 10px 0 0; word-break: break-all; }
     .ol-big { font-size: 40px; font-weight: 700; margin: 8px 0; }
     #ol-play .histories { min-height: 180px; }
@@ -66,15 +80,23 @@
         <div><p id="ol-dice-opp-name">相手</p><div class="die" id="ol-die-op">?</div></div>
       </div>
       <p class="msg big" id="ol-dice-msg"></p>
+      <button class="btn primary" id="ol-roll" type="button">🎲 サイコロをふる</button>
       <button class="btn primary" id="ol-start" type="button" hidden>対戦スタート</button>
       <p id="ol-start-wait" hidden>相手が「対戦スタート」を押すのを待っています…</p>
     </section>
 
     <section class="screen" id="ol-play" hidden>
+      <div class="ol-head">
+        <span class="ol-mode">🔑 友達と対戦</span>
+        <button class="btn ghost tiny" id="ol-sound" type="button" aria-label="音をオフにする">🔊</button>
+      </div>
       <div class="turn-box">
+        <span class="ol-fairy" id="ol-fairy-me" aria-hidden="true"></span>
         <span class="turn" id="ol-turn">あなたのターン</span>
         <span class="tr"><span class="timer" id="ol-timer">⏱ 60</span><span class="round" id="ol-round"></span></span>
+        <span class="ol-fairy" id="ol-fairy-op" aria-hidden="true"></span>
       </div>
+      <div class="ol-toast" id="ol-toast" hidden></div>
       <div class="my-secret">🔒 あなたの秘密の数字：<span id="ol-my-secret"></span></div>
       <div class="histories">
         <div class="hist"><h3>あなたのコール</h3><ol id="ol-hist-me"></ol></div>
@@ -90,6 +112,7 @@
 
     <section class="screen" id="ol-over" hidden>
       <p class="ol-big" id="ol-result"></p>
+      <div class="ol-result-fairy"><img id="ol-result-fairy" alt=""><p class="ol-bubble" id="ol-result-line"></p></div>
       <p id="ol-result-detail"></p>
       <button class="btn primary" id="ol-back" type="button">もう一度（新しい合言葉）</button>
       <a class="btn ghost" href="./">ゲームのトップへ</a>
@@ -98,6 +121,9 @@
     <p class="ol-info" id="ol-info"></p>
   </main>
   <script src="game.js"></script>
+  <script src="characters.js"></script>
+  <script src="sound.js"></script>
+  <script src="bgm.js"></script>
   <script src="online_core.js"></script>
   <script src="online_config.js"></script>
   <script type="module" src="online.js"></script>
