@@ -30,6 +30,8 @@
     .ol-result-fairy img:not([src]) { display: none; }
     .ol-bubble { background: #fff; color: #3b2614; border-radius: 12px; padding: 6px 10px; font-size: 14px; max-width: 60%; }
     .ol-bubble:empty { display: none; }
+    .ol-steps { text-align: left; margin: 0; padding: 10px 12px 10px 28px; background: rgba(0,0,0,0.22); border-radius: 10px; font-size: 14px; line-height: 1.6; }
+    .ol-steps li { margin: 2px 0; }
     .ol-info { font: 11px sans-serif; color: rgba(255,255,255,0.45); text-align: center; margin: 10px 0 0; word-break: break-all; }
     .ol-big { font-size: 40px; font-weight: 700; margin: 8px 0; }
     #ol-play .histories { min-height: 180px; }
@@ -41,6 +43,12 @@
     <section class="screen" id="ol-top">
       <h2>🔑 合言葉で対戦（テスト版）</h2>
       <p>ゲーム友達と、4けたの「合言葉」でつながって対戦できます。名前・電話番号・メールアドレスは要りません。</p>
+      <ol class="ol-steps">
+        <li><b>1人目</b>：「部屋を作る」を押す → 出てきた<b>4けたの合言葉</b>を、友達にチャットなどで送る</li>
+        <li><b>2人目</b>：このページを開いて、合言葉を入れて「部屋に入る」</li>
+        <li>2人とも<b>秘密の数字</b>を決める → <b>サイコロ</b>をふる → 2人とも「対戦スタート」で始まり！</li>
+        <li>あとはいつもの対戦と同じ。交代でコールして、先に4Hを出したほうの勝ち</li>
+      </ol>
       <button class="btn primary" id="ol-create" type="button">部屋を作る（合言葉をもらう）</button>
       <p>または、友達から聞いた合言葉を入れる</p>
       <input class="ol-input" id="ol-code-in" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="0000" aria-label="合言葉">
