@@ -196,7 +196,7 @@
     if (name === "collection") renderCollection();
     if (name === "name") { $("name-input").value = playerName(); $("name-msg").textContent = ""; }
     if (name === "howto") renderHowto(0);
-    if (name === "battle-setup") { $("chest-remind").hidden = !chestWaiting(); renderOpponentOptions(); secretInput = []; renderSlots("secret-slots", secretInput); $("setup-msg").textContent = ""; renderKeypadUsed("secret", secretInput); }
+    if (name === "battle-setup") { $("chest-remind").hidden = !chestWaiting(); renderOpponentOptions(); secretInput = []; cursor.secret = 0; renderSlots("secret-slots", secretInput); $("setup-msg").textContent = ""; renderKeypadUsed("secret", secretInput); }
     if (name === "dice") resetDice();
     if (name === "practice") { markPracticeDone(); startPractice(); return; }
     window.scrollTo(0, 0);
@@ -216,20 +216,29 @@
       b.addEventListener("click", () => {
         const input = getInput();
         if (!input) return;
-        const max = kind === "guess" ? curLen() : 4;
-        if (input.length >= max) return msgFor(kind, `${max}桁まで入力できます`);
-        if (input.includes(n)) return msgFor(kind, "同じ数字は使えません");
-        if (input.length === 0 && n === 0) return msgFor(kind, "先頭に0は使えません");
-        input.push(n); msgFor(kind, ""); SND.play("tap"); onChange();
+        const max = slotCount(kind);
+        let pos = cursor[kind];
+        if (pos < 0 || pos >= max) pos = nextEmpty(input, max, 0);
+        if (pos < 0) return msgFor(kind, `${max}桁まで入力できます（変えたいときは枠をタップ）`);
+        if (input.some((v, i) => v === n && i !== pos)) return msgFor(kind, "同じ数字は使えません");
+        if (pos === 0 && n === 0) return msgFor(kind, "先頭に0は使えません");
+        input[pos] = n; cursor[kind] = nextEmpty(input, max, pos + 1);
+        msgFor(kind, ""); SND.play("tap"); onChange();
       });
       pad.appendChild(b);
     });
     const back = document.createElement("button");
     back.textContent = "↩ 1つ消す"; back.className = "wide";
-    back.addEventListener("click", () => { const i = getInput(); if (i && i.length) { i.pop(); SND.play("erase"); onChange(); } });
+    back.addEventListener("click", () => {
+      const i = getInput(); if (!i || !filledCount(i)) return;
+      let pos = cursor[kind];
+      if (!(pos >= 0 && i[pos] !== undefined)) { pos = -1; i.forEach((v, k) => { if (v !== undefined) pos = k; }); }
+      i[pos] = undefined; trimInput(i); cursor[kind] = pos;
+      SND.play("erase"); onChange();
+    });
     const clear = document.createElement("button");
     clear.textContent = "全消し"; clear.className = "wide clear";
-    clear.addEventListener("click", () => { const i = getInput(); if (i) { i.length = 0; SND.play("erase"); onChange(); } });
+    clear.addEventListener("click", () => { const i = getInput(); if (i) { i.length = 0; cursor[kind] = 0; SND.play("erase"); onChange(); } });
     pad.append(back, clear);
   }
   function msgFor(kind, text) { $(kind === "secret" ? "setup-msg" : "play-msg").textContent = text; }
@@ -239,13 +248,28 @@
     });
   }
   function curLen() { return (S && S.mode === "practice" && S.len) || 4; }
+  const cursor = { secret: 0, guess: 0 };
+  function slotCount(kind) { return kind === "guess" ? curLen() : 4; }
+  function filledCount(input) { return input.filter((v) => v !== undefined).length; }
+  function isFull(input, n) { return input.length === n && filledCount(input) === n; }
+  function nextEmpty(input, n, from) { for (let k = 0; k < n; k++) { const i = (from + k) % n; if (input[i] === undefined) return i; } return -1; }
+  function trimInput(input) { while (input.length && input[input.length - 1] === undefined) input.pop(); }
   function renderSlots(id, input) {
+    const kind = id === "guess-slots" ? "guess" : "secret";
     const box = $(id); box.innerHTML = "";
-    const n = id === "guess-slots" ? curLen() : 4;
+    const n = slotCount(kind);
+    if (!filledCount(input) && cursor[kind] < 0) cursor[kind] = 0;
+    if (cursor[kind] >= n) cursor[kind] = nextEmpty(input, n, 0);
     for (let i = 0; i < n; i++) {
-      const d = document.createElement("div");
-      d.className = "slot" + (input[i] === undefined ? " empty" : "");
+      const d = document.createElement("button");
+      d.type = "button";
+      d.className = "slot" + (input[i] === undefined ? " empty" : "") + (i === cursor[kind] ? " cur" : "");
       d.textContent = input[i] === undefined ? "＿" : input[i];
+      d.setAttribute("aria-label", `${i + 1}桁目`);
+      d.addEventListener("click", () => {
+        cursor[kind] = cursor[kind] === i ? -1 : i;
+        SND.play("tap"); renderSlots(id, input);
+      });
       box.appendChild(d);
     }
   }
@@ -261,6 +285,7 @@
       b.className = "memo-cell"; b.dataset.state = "";
       b.innerHTML = `<span class="d">${n}</span><span class="m"></span>`;
       b.addEventListener("click", () => {
+        if (pmSel >= 0) { pickPosMemo(n); return; }
         const next = { "": "ok", ok: "ng", ng: "" }[b.dataset.state];
         b.dataset.state = next;
         b.className = "memo-cell" + (next ? " " + next : "");
@@ -268,7 +293,51 @@
       });
       box.appendChild(b);
     });
+    resetPosMemo();
   }
+
+  let posMemo = [];
+  let pmSel = -1;
+  function resetPosMemo() { posMemo = []; pmSel = -1; renderPosMemo(); }
+  function renderPosMemo() {
+    const box = $("pm-cells"); box.innerHTML = "";
+    const n = curLen();
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pm-cell" + (posMemo[i] === undefined ? " empty" : "") + (i === pmSel ? " sel" : "");
+      b.textContent = posMemo[i] === undefined ? "?" : posMemo[i];
+      b.setAttribute("aria-label", `${i + 1}桁目の予想`);
+      b.addEventListener("click", () => { pmSel = pmSel === i ? -1 : i; SND.play("tap"); renderPosMemo(); });
+      box.appendChild(b);
+    }
+    $("memo").classList.toggle("picking", pmSel >= 0);
+    $("memo-title").hidden = pmSel >= 0;
+    $("memo-pick-hint").hidden = pmSel < 0;
+    $("memo").querySelectorAll(".memo-cell").forEach((c, k) => {
+      const d = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9][k];
+      c.disabled = pmSel === 0 && d === 0;
+      c.classList.toggle("chosen", pmSel >= 0 && posMemo[pmSel] === d);
+    });
+  }
+  function pickPosMemo(d) {
+    if (posMemo[pmSel] === d) { posMemo[pmSel] = undefined; SND.play("erase"); }
+    else {
+      posMemo.forEach((v, k) => { if (v === d && k !== pmSel) posMemo[k] = undefined; });
+      posMemo[pmSel] = d; SND.play("tap");
+    }
+    pmSel = -1; renderPosMemo();
+  }
+  $("pm-use").addEventListener("click", () => {
+    if (!S || S.over || !S.canInput) return;
+    const n = curLen();
+    if (!posMemo.slice(0, n).some((v) => v !== undefined)) { $("play-msg").textContent = "場所の予想に数字を入れてね"; return; }
+    S.input = posMemo.slice(0, n); trimInput(S.input);
+    cursor.guess = nextEmpty(S.input, n, 0);
+    pmSel = -1; renderPosMemo();
+    $("play-msg").textContent = isFull(S.input, n) ? "" : "空いている枠に数字を入れてね";
+    SND.play("tap"); renderSlots("guess-slots", S.input); renderKeypadUsed("guess", S.input); coachInput();
+  });
 
   function renderHistory(listId, hist) {
     const ol = $(listId); ol.innerHTML = "";
@@ -339,8 +408,8 @@
   }
   function coachInput() {
     if (!S || S.mode !== "practice") return;
-    if (coachStep === 1 && S.input.length === S.len) { coachStep = 2; coachShow($("call-btn"), "② 入れたら「<b>コールする</b>」を押そう！"); }
-    else if (coachStep === 2 && S.input.length < S.len) { coachStep = 1; coachStart(); }
+    if (coachStep === 1 && isFull(S.input, S.len)) { coachStep = 2; coachShow($("call-btn"), "② 入れたら「<b>コールする</b>」を押そう！"); }
+    else if (coachStep === 2 && !isFull(S.input, S.len)) { coachStep = 1; coachStart(); }
   }
   function coachAfterCall(result) {
     if (coachStep !== 2) return;
@@ -354,6 +423,7 @@
 
   function resetPlayUI() {
     $("result").hidden = true;
+    cursor.guess = 0;
     $("play-msg").textContent = "";
     renderSlots("guess-slots", S.input);
     renderKeypadUsed("guess", S.input);
@@ -370,7 +440,7 @@
   }
 
   $("secret-random").addEventListener("click", () => {
-    secretInput = H.makeSecret();
+    secretInput = H.makeSecret(); cursor.secret = -1;
     renderSlots("secret-slots", secretInput); renderKeypadUsed("secret", secretInput); $("setup-msg").textContent = "";
   });
   $("secret-ok").addEventListener("click", () => {
@@ -454,7 +524,7 @@
         if (S.timeLeft <= 0) {
           clearInterval(timerId); timerId = null;
           S.pHist.push({ skip: true }); SND.play("timeout");
-          S.input = []; renderSlots("guess-slots", S.input); renderKeypadUsed("guess", S.input);
+          S.input = []; cursor.guess = 0; renderSlots("guess-slots", S.input); renderKeypadUsed("guess", S.input);
           renderHistory("hist-player", S.pHist);
           $("play-msg").textContent = "時間切れ！ターンはスキップ";
           endTurn();
@@ -494,10 +564,11 @@
   }
 
   $("call-btn").addEventListener("click", () => {
+    if (pmSel >= 0) { pmSel = -1; renderPosMemo(); }
     if (!S || S.over || !S.canInput) return;
-    if (S.input.length !== curLen()) { $("play-msg").textContent = `${curLen()}桁入力してね！`; return; }
+    if (!isFull(S.input, curLen())) { $("play-msg").textContent = `${curLen()}桁入力してね！`; return; }
     const guess = S.input.slice();
-    S.input = []; renderSlots("guess-slots", S.input); renderKeypadUsed("guess", S.input);
+    S.input = []; cursor.guess = 0; renderSlots("guess-slots", S.input); renderKeypadUsed("guess", S.input);
     if (S.mode === "practice") {
       const result = H.judge(guess, S.secret);
       S.hist.push({ guess, result });

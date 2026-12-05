@@ -290,13 +290,19 @@
           </div>
         </div>
         <div class="memo">
-          <h3>📝 メモ用<span class="memo-note">（答えには入りません）</span><small class="memo-how">タップで ○→×→空</small></h3>
+          <p class="memo-pick-hint" id="memo-pick-hint" hidden>▼ 予想する数字をえらんでね（もう一度押すと消す）</p>
+          <h3 id="memo-title">📝 メモ用<span class="memo-note">（答えには入りません）</span><small class="memo-how">タップで ○→×→空</small></h3>
           <div class="memo-row" id="memo"></div>
+          <div class="pos-memo">
+            <span class="pm-label">場所の予想</span>
+            <span class="pm-cells" id="pm-cells"></span>
+            <button class="pm-use" id="pm-use" type="button">答えに入れる</button>
+          </div>
         </div>
       </div>
 
       <div class="play-input">
-        <p class="input-label">✏ 答えを入力</p>
+        <p class="input-label">✏ 答えを入力<small class="input-how">枠をタップすると、その場所に入るよ</small></p>
         <div class="slots" id="guess-slots"></div>
         <p class="msg" id="play-msg"></p>
         <div class="keypad" data-keypad="guess"></div>
