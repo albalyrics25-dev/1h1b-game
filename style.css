@@ -698,8 +698,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
 .dice-stage { position: relative; height: min(42vh, 340px); margin: 0 -4px; }
 .ds-me, .ds-opp { position: absolute; bottom: 0; top: 0; width: 50%; background-repeat: no-repeat; background-size: auto calc(100% * var(--s, 1)); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45)); }
-.ds-me { left: 0; background-position: right 15% bottom; }
-.ds-opp { right: 0; background-position: left 15% bottom; }
+.ds-me { left: 0; background-position: right 34% bottom; }
+.ds-opp { right: 0; background-position: left 34% bottom; }
 .ds-me.in { animation: ds-in-l 0.45s ease-out; }
 .ds-opp.in { animation: ds-in-r 0.45s ease-out; }
 @keyframes ds-in-l { from { opacity: 0; transform: translateX(-20%); } to { opacity: 1; transform: none; } }
