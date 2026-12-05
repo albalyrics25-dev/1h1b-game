@@ -50,7 +50,7 @@
     const n = playerName();
     let list = [].concat(base ? [base] : [], (p.talk && p.talk[scene]) || []);
     if (!n) list = list.filter((t) => !t.includes("{名前}"));
-    if (!list.length) return base || "";
+    if (!list.length) return base || p.greeting || "";
     const t = list[Math.floor(Math.random() * list.length)];
     return t.replace(/\{名前\}/g, n);
   }

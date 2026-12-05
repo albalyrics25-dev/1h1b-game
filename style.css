@@ -706,4 +706,4 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 @keyframes ds-in-r { from { opacity: 0; transform: translateX(20%); } to { opacity: 1; transform: none; } }
 .ds-vs { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 2; font: 900 40px sans-serif; color: #ffd75e; text-shadow: 0 0 10px #a86b00, 0 3px 0 #7a4b00; }
 #screen-dice .dice-row { margin-top: 4px; }
-#screen-dice .dice-row .vs { visibility: hidden; } 
+#screen-dice .dice-row .vs { visibility: hidden; } .room-view .room-bubble:empty { display: none; } 
