@@ -82,6 +82,7 @@
           <button class="btn small" type="button" data-go="collection">📖<br>コレクション</button>
         </div>
         <div class="row room-row">
+          <a class="btn ghost small" href="online.html">🔑 友達と対戦</a>
           <button class="btn ghost small" data-go="avatar">🧑 生徒を変える</button>
           <button class="btn ghost small" data-go="title">タイトルへ</button>
         </div>
@@ -202,18 +203,21 @@
     <section class="screen" id="screen-battle-setup" hidden>
       <div class="class-view">
         <img class="class-bg" src="assets/classroom.webp" alt="教室の黒板" draggable="false">
+        <div class="class-opp" id="class-opp" role="img" aria-label="" hidden></div>
         <div class="class-board">
           <h2>対戦の準備</h2>
           <div class="slots" id="secret-slots"></div>
         </div>
       </div>
+      <div class="opp-pick" id="opp-pick" role="radiogroup" aria-label="対戦相手"></div>
+      <p class="opp-pick-label" id="opp-pick-label"></p>
       <p class="chest-remind" id="chest-remind" hidden>🎁 寮の部屋に宝箱があるよ！ <button class="btn tiny" data-go="room" type="button">開けに行く</button></p>
       <p class="hint">🔒 相手に<wbr>当てられないように、<wbr>あなたの<wbr><b>秘密の数字</b>（4桁）を<wbr>決めよう。<br><small>相手には<wbr>見えません。<wbr>相手も<wbr>秘密の数字を<wbr>決めています！</small></p>
       <p class="msg" id="setup-msg"></p>
       <div class="keypad" data-keypad="secret"></div>
       <div class="row">
         <button class="btn small" id="secret-random">おまかせ</button>
-        <label class="level">対戦相手
+        <label class="level" hidden>対戦相手
           <select id="cpu-level"></select>
         </label>
       </div>
@@ -225,6 +229,11 @@
 
     <section class="screen" id="screen-dice" hidden>
       <h2>先攻・後攻を決めよう</h2>
+      <div class="dice-stage" aria-hidden="true">
+        <div class="ds-me" id="ds-me"></div>
+        <div class="ds-vs">VS</div>
+        <div class="ds-opp" id="ds-opp"></div>
+      </div>
       <div class="dice-row">
         <div><p>あなた</p><div class="die" id="die-player">?</div></div>
         <div class="vs">VS</div>
@@ -234,6 +243,11 @@
       <button class="btn primary" id="dice-roll">サイコロをふる</button>
       <button class="btn primary" id="dice-start" hidden>対戦スタート</button>
     </section>
+
+    <div class="coach" id="coach" hidden role="note">
+      <p id="coach-text"></p>
+      <div class="coach-btns"><button type="button" class="coach-skip" id="coach-skip">説明をとばす</button><button type="button" class="coach-next" id="coach-next" hidden>次へ</button></div>
+    </div>
 
     <section class="screen" id="screen-play" hidden>
       <header class="play-head">
@@ -296,7 +310,7 @@
         <img id="fa-img" class="fa-img" alt="" draggable="false">
         <p class="fa-name" id="fa-name"></p>
         <p class="fa-line" id="fa-line"></p>
-        <p class="note">「妖精」の画面で、パートナーに選べるようになりました。</p>
+        <p class="note" id="fa-note">「妖精」の画面で、パートナーに選べるようになりました。</p>
         <button class="btn primary" id="fa-ok" type="button">うれしい！</button>
       </div>
     </div>

@@ -109,15 +109,22 @@
     return arrived;
   }
   function showFairyArrive(list) {
+    showArrive(list.map((f) => ({ image: f.image, alt: f.name, title: `✦ ${f.element}の妖精 ✦`, name: `「${f.name}」が舞い降りた！`, line: f.greeting, note: "「妖精」の画面で、パートナーに選べるようになりました。", color: f.color })));
+  }
+  function showArrive(list) {
     if (!list.length) return;
-    const f = list[0], ov = $("fairy-arrive");
-    const old = $("fa-img"), img = old.cloneNode(false); img.src = f.image; img.alt = f.name; old.replaceWith(img);
-    $("fa-title").textContent = `✦ ${f.element}の妖精 ✦`;
-    $("fa-name").textContent = `「${f.name}」が舞い降りた！`;
-    $("fa-line").textContent = f.greeting;
-    ov.style.setProperty("--c", f.color); ov.hidden = false;
+    const a = list[0], ov = $("fairy-arrive");
+    const old = $("fa-img"), img = old.cloneNode(false); img.src = a.image; img.alt = a.alt; old.replaceWith(img);
+    $("fa-title").textContent = a.title; $("fa-name").textContent = a.name; $("fa-line").textContent = a.line; $("fa-note").textContent = a.note;
+    ov.style.setProperty("--c", a.color); ov.hidden = false;
     try { BGM.jingle("chest"); } catch (e) {  }
-    $("fa-ok").onclick = () => { ov.hidden = true; showFairyArrive(list.slice(1)); };
+    $("fa-ok").onclick = () => { ov.hidden = true; showArrive(list.slice(1)); };
+  }
+  let pendingOpp = [];
+  function showOppArrive() {
+    if (!pendingOpp.length) return;
+    const list = pendingOpp.filter((o) => o.full); pendingOpp = [];
+    showArrive(list.map((o) => ({ image: o.full, alt: o.name, title: o.hidden ? "✦ 隠しボス ✦" : "✦ 新しい対戦相手 ✦", name: o.hidden ? `「${o.name}」が解放された！` : `「${o.name}」が現れた！`, line: o.appear || "", note: "「学校へ行く」で対戦できるよ。", color: o.color })));
   }
 
   function renderAvatar(el, ch, mode = "face") {
@@ -177,12 +184,13 @@
     if (name === "room" && S && S.over) { backFromPlay = true; S = null; }
     if (name === "room" || name === "title") homeScreen = name;
     document.querySelectorAll(".screen").forEach((el) => { el.hidden = el.id !== "screen-" + name; });
-    if (name !== "play") stopTimers();
+    if (name !== "play") { stopTimers(); if ($("coach")) { $("coach").hidden = true; coachStep = 0; document.querySelectorAll(".coach-hl").forEach((e) => e.classList.remove("coach-hl")); } }
     BGM.stopJingle();
     BGM.setScene(name === "practice" ? "battle" : name === "room" ? "avatar" : "main");
     if (name === "stats") { renderStats(); $("reset-confirm").hidden = true; $("reset-btn").hidden = false; }
     if (name === "title") renderTitle();
     if (name === "room") renderRoom();
+    if (name !== "play" && name !== "dice") showOppArrive();
     if (name === "partner") renderPartner();
     if (name === "avatar") renderAvatarChoice();
     if (name === "collection") renderCollection();
@@ -243,7 +251,7 @@
   }
 
   buildKeypad("secret", () => secretInput, () => { renderSlots("secret-slots", secretInput); renderKeypadUsed("secret", secretInput); });
-  buildKeypad("guess", () => (S && !S.over && S.canInput ? S.input : null), () => { renderSlots("guess-slots", S.input); renderKeypadUsed("guess", S.input); });
+  buildKeypad("guess", () => (S && !S.over && S.canInput ? S.input : null), () => { renderSlots("guess-slots", S.input); renderKeypadUsed("guess", S.input); coachInput(); });
   document.querySelector('[data-keypad="guess"]').appendChild($("call-btn"));
 
   function resetMemo() {
@@ -304,6 +312,44 @@
     document.querySelector(".histories").classList.add("single");
     $("giveup-btn").textContent = "答えを見る";
     resetPlayUI();
+    coachStart();
+  }
+
+  const COACH_KEY = "lblia_1h1b_coach_v1";
+  let coachStep = 0;
+  function coachDone() { try { return localStorage.getItem(COACH_KEY) === "done"; } catch (e) { return true; } }
+  function coachFinish() { try { localStorage.setItem(COACH_KEY, "done"); } catch (e) {  } coachStep = 0; $("coach").hidden = true; document.querySelectorAll(".coach-hl").forEach((e) => e.classList.remove("coach-hl")); }
+  function coachShow(target, html, btn) {
+    document.querySelectorAll(".coach-hl").forEach((e) => e.classList.remove("coach-hl"));
+    target.classList.add("coach-hl");
+    const c = $("coach"); $("coach-text").innerHTML = html;
+    $("coach-next").hidden = !btn; if (btn) $("coach-next").textContent = btn;
+    c.hidden = false; c.style.visibility = "hidden";
+    requestAnimationFrame(() => {
+      const r = target.getBoundingClientRect(), cr = c.getBoundingClientRect(), vh = window.innerHeight;
+      const above = r.top - cr.height - 14 > 4;
+      c.style.top = Math.max(4, above ? r.top - cr.height - 12 : Math.min(vh - cr.height - 4, r.bottom + 12)) + "px";
+      c.style.visibility = "";
+    });
+  }
+  function coachStart() {
+    if (coachDone() || !S || S.mode !== "practice") { $("coach").hidden = true; coachStep = 0; document.querySelectorAll(".coach-hl").forEach((e) => e.classList.remove("coach-hl")); return; }
+    coachStep = 1;
+    coachShow(document.querySelector('[data-keypad="guess"]'), `① 下の数字ボタンを押して、<b>${S.len}けた</b>の数字を入れてみよう！<br><small>同じ数字は2回使えないよ。先頭に0は使えないよ</small>`);
+  }
+  function coachInput() {
+    if (!S || S.mode !== "practice") return;
+    if (coachStep === 1 && S.input.length === S.len) { coachStep = 2; coachShow($("call-btn"), "② 入れたら「<b>コールする</b>」を押そう！"); }
+    else if (coachStep === 2 && S.input.length < S.len) { coachStep = 1; coachStart(); }
+  }
+  function coachAfterCall(result) {
+    if (coachStep !== 2) return;
+    coachStep = 3;
+    coachShow($("hist-player"), `③ ここに結果が出るよ。<br><b>H</b>＝数字も場所も合っている数<br><b>B</b>＝数字は入っているけど、場所がちがう数<br>今は <b>${result.hit}H ${result.blow}B</b> だね。${S.len}Hになったら正解！`, "次へ");
+  }
+  function coachNext() {
+    if (coachStep === 3) { coachStep = 4; coachShow(document.querySelector(".memo"), "④ メモには、ありそうな数字に○、ちがう数字に×をつけて考えられるよ（答えには入らないよ）", "わかった！"); return; }
+    coachFinish();
   }
 
   function resetPlayUI() {
@@ -335,6 +381,9 @@
   let dice = null;
   function resetDice() {
     dice = null;
+    const oppD = opponentById($("cpu-level").value), me = playerAvatar();
+    const setFull = (el, ch) => { el.style.backgroundImage = ch && ch.full ? `url("${ch.full}")` : "none"; el.style.setProperty("--s", (ch && ch.fullScale) || 1); el.classList.remove("in"); void el.offsetWidth; el.classList.add("in"); };
+    setFull($("ds-me"), me); setFull($("ds-opp"), oppD);
     $("dice-opp-name").textContent = opponentById($("cpu-level").value).name;
     $("die-player").textContent = "?"; $("die-cpu").textContent = "?";
     $("dice-msg").textContent = "";
@@ -362,6 +411,7 @@
 
   function startBattle(first) {
     stopTimers();
+    $("coach").hidden = true; coachStep = 0; document.querySelectorAll(".coach-hl").forEach((e) => e.classList.remove("coach-hl"));
     const opp = opponentById($("cpu-level").value);
     BGM.setScene("battle"); BGM.prepareJingles();
     S = {
@@ -453,6 +503,7 @@
       S.hist.push({ guess, result });
       renderHistory("hist-player", S.hist);
       $("play-msg").textContent = "";
+      if (result.hit !== S.len) coachAfterCall(result); else if (coachStep) coachFinish();
       SND.play(result.hit === S.len ? "correct" : "result", result.hit);
       if (result.hit === S.len) { setTimeout(() => { if (SND.isEnabled()) BGM.jingle("win"); }, 450); finishPractice(false); }
       return;
@@ -511,6 +562,7 @@
     const bondReward = C.BOND_REWARDS.find((r) => r.at > bondBefore && r.at <= (st.bond[pf.id] || 0)) || null;
     saveStats(st);
     const newly = C.OPPONENTS.filter((o) => isUnlocked(o, st) && !before.includes(o.id));
+    pendingOpp = pendingOpp.concat(newly);
     setTimeout(() => { if (outcome === "draw") SND.play("draw"); else if (SND.isEnabled()) BGM.jingle(outcome); }, 350);
     if (newly.length) { setTimeout(() => SND.play("correct"), 1300); renderOpponentOptions(); }
     const title = { win: "勝ち！🎉", lose: gaveUp ? "降参…" : "負け…", draw: "引き分け" }[outcome];
@@ -818,6 +870,39 @@
     $("partner-back").hidden = !partnerId;
   }
 
+  function renderClassOpp() {
+    const o = opponentById($("cpu-level").value), el = $("class-opp");
+    if (o && o.full) {
+      const bg = `url("${o.full}")`;
+      el.style.setProperty("--s", o.fullScale || 1);
+      if (el.dataset.src !== o.full) { el.dataset.src = o.full; el.style.backgroundImage = bg; el.classList.remove("in"); void el.offsetWidth; el.classList.add("in"); }
+      el.setAttribute("aria-label", o.name); el.hidden = false;
+    } else el.hidden = true;
+    renderOppPick();
+  }
+  function renderOppPick() {
+    const box = $("opp-pick"), st = loadStats(), cur = $("cpu-level").value; box.innerHTML = "";
+    let label = "";
+    C.OPPONENTS.forEach((o) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "opp-pick-btn";
+      const open = isUnlocked(o, st), won = (st.byOpp[o.id] || {}).win > 0;
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(o.id === cur));
+      if (open) {
+        const av = document.createElement("span"); av.className = "avatar"; renderAvatar(av, o); b.appendChild(av);
+        b.classList.toggle("won", won);
+        b.setAttribute("aria-label", `${o.name}（${o.levelLabel}）`);
+        b.classList.toggle("on", o.id === cur);
+        b.addEventListener("click", () => { $("cpu-level").value = o.id; SND.play("select"); renderClassOpp(); });
+        if (o.id === cur) label = `${o.name}（${o.levelLabel}）${won ? "<small>勝ったことがある相手（金のふち）</small>" : ""}`;
+      } else {
+        b.classList.add("locked"); b.textContent = "🔒"; b.setAttribute("aria-label", `まだ出会っていない相手（${o.unlock.text}）`);
+        b.addEventListener("click", () => { $("opp-pick-label").textContent = `🔒 ？？？：${o.unlock.text}`; });
+      }
+      box.appendChild(b);
+    });
+    $("opp-pick-label").innerHTML = label;
+  }
+  $("cpu-level").addEventListener("change", renderClassOpp);
   function renderOpponentOptions() {
     const sel = $("cpu-level"); const prev = sel.value; const st = loadStats();
     sel.innerHTML = "";
@@ -831,6 +916,7 @@
     const firstNew = C.OPPONENTS.find((o) => isUnlocked(o, st) && !((st.byOpp[o.id] || {}).win > 0));
     const prevOpt = prev && sel.querySelector(`option[value="${prev}"]`);
     sel.value = prevOpt && !prevOpt.disabled ? prev : (firstNew || C.OPPONENTS[0]).id;
+    renderClassOpp();
   }
   renderOpponentOptions();
 
@@ -916,5 +1002,7 @@
     el.addEventListener("click", () => { clearTimeout(t); close(); });
   })();
 
+  $("coach-next").addEventListener("click", coachNext);
+  $("coach-skip").addEventListener("click", coachFinish);
   window.__h1b = { state: () => S };
 })();

@@ -667,3 +667,43 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .prac-level .pl-label { font-size: 13px; color: var(--muted, #e9dcc0); }
 .prac-level button { font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 99px; border: 2px solid #c9a06a; background: rgba(255,255,255,0.08); color: inherit; }
 .prac-level button.on { background: #f6d36b; color: #3b2614; border-color: #f6d36b; font-weight: 700; }
+
+.coach { position: fixed; left: 50%; transform: translateX(-50%); width: min(92vw, 360px); z-index: 45; background: #fffdf2; color: #3b2614; border: 3px solid #f6d36b; border-radius: 14px; padding: 10px 12px 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); font-size: 15px; line-height: 1.6; text-align: left; animation: coach-in 0.25s ease-out; }
+.coach[hidden] { display: none; }
+.coach p { margin: 0 0 6px; }
+.coach small { color: #7a6a52; }
+.coach-hl { outline: 3px solid #f6d36b; outline-offset: 3px; border-radius: 10px; animation: coach-glow 1.2s ease-in-out infinite; position: relative; z-index: 44; }
+@keyframes coach-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(246,211,107,0.7); } 50% { box-shadow: 0 0 14px 4px rgba(246,211,107,0.7); } }
+.coach-btns { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.coach-skip { font: inherit; font-size: 12px; background: none; border: none; color: #7a6a52; text-decoration: underline; padding: 4px; }
+.coach-next { font: inherit; font-size: 14px; font-weight: 700; background: #f6d36b; color: #3b2614; border: none; border-radius: 99px; padding: 6px 16px; }
+@keyframes coach-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
+
+.class-opp { position: absolute; left: 0.5%; top: 2%; bottom: 0; width: 46%; background-repeat: no-repeat; background-position: left bottom; background-size: auto calc(98% * var(--s, 1)); z-index: 1; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.4)); pointer-events: none; }
+.class-opp[hidden] { display: none; }
+.class-opp.in { animation: class-opp-in 0.35s ease-out; }
+@keyframes class-opp-in { from { opacity: 0; transform: translateX(-12%); } to { opacity: 1; transform: none; } }
+.class-board { z-index: 2; }
+.fa-img { max-height: 44vh; width: auto; max-width: 80%; }
+
+.opp-pick { display: flex; justify-content: center; flex-wrap: nowrap; gap: 5px; margin-top: 2px; }
+.opp-pick-btn { position: relative; flex: 0 1 44px; width: 44px; min-width: 0; height: auto; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); color: inherit; font-size: 18px; overflow: visible; }
+.opp-pick-btn .avatar { width: 100%; height: 100%; border: none; }
+.opp-pick-btn.won { border-color: #e8b93a; }
+.opp-pick-btn.on { box-shadow: 0 0 0 3px #fff, 0 0 12px 3px rgba(255,255,255,0.7); transform: scale(1.12); }
+.opp-pick-btn.locked { opacity: 0.55; }
+.opp-pick-label { margin: 0; font-size: 15px; font-weight: 700; color: #f6d36b; min-height: 1.4em; }
+.level[hidden] { display: none; }
+.opp-pick-label small { display: block; font-size: 12px; font-weight: 400; color: var(--chalk-dim); }
+
+.dice-stage { position: relative; height: min(42vh, 340px); margin: 0 -4px; }
+.ds-me, .ds-opp { position: absolute; bottom: 0; top: 0; width: 50%; background-repeat: no-repeat; background-size: auto calc(100% * var(--s, 1)); filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45)); }
+.ds-me { left: 0; background-position: right 15% bottom; }
+.ds-opp { right: 0; background-position: left 15% bottom; }
+.ds-me.in { animation: ds-in-l 0.45s ease-out; }
+.ds-opp.in { animation: ds-in-r 0.45s ease-out; }
+@keyframes ds-in-l { from { opacity: 0; transform: translateX(-20%); } to { opacity: 1; transform: none; } }
+@keyframes ds-in-r { from { opacity: 0; transform: translateX(20%); } to { opacity: 1; transform: none; } }
+.ds-vs { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 2; font: 900 40px sans-serif; color: #ffd75e; text-shadow: 0 0 10px #a86b00, 0 3px 0 #7a4b00; }
+#screen-dice .dice-row { margin-top: 4px; }
+#screen-dice .dice-row .vs { visibility: hidden; } 
