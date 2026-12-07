@@ -58,7 +58,8 @@
     normal: { gradual: true, r0: 0.35, rDec: 0.03, step: 5, full: 18 },
     rival: { gradual: true, r0: 0.4, rDec: 0.025, step: 5, full: 20 },
     strong: { gradual: true, r0: 0.2, rDec: 0.03, step: 4, full: 13 },
-    hard: { memory: 2, fullAfter: 7, random: 0 }
+    hard: { memory: 2, fullAfter: 7, random: 0 },
+    ultra: { memory: 3, fullAfter: 4, random: 0.1 }
   };
   const ALL = allCandidates();
 

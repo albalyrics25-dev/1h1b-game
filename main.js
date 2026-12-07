@@ -91,6 +91,7 @@
   function isUnlocked(o, st) {
     if (!o.unlock) return true;
     const rec = (st || loadStats()).byOpp[o.unlock.opponent];
+    if (o.unlock.streak) return !!rec && (rec.bestStreak || 0) >= o.unlock.streak;
     return !!rec && rec.win >= o.unlock.wins;
   }
 
@@ -621,6 +622,8 @@
     st.streak = outcome === "win" ? (st.streak || 0) + 1 : 0;
     const rec = st.byOpp[S.opp.id] || (st.byOpp[S.opp.id] = { win: 0, lose: 0, draw: 0 });
     rec[outcome]++;
+    if (outcome === "win") rec.streak = (rec.streak || 0) + 1; else if (outcome === "lose") rec.streak = 0;
+    rec.bestStreak = Math.max(rec.bestStreak || 0, rec.streak || 0);
     if (!st.rankWins) { st.rankWins = {}; Object.entries(st.byOpp).forEach(([id, r]) => { st.rankWins[id] = (r.win || 0) - (id === S.opp.id && outcome === "win" ? 1 : 0); }); }
     const dayCount = dailyCount(st), counts = dayCount < DAILY_LIMIT;
     st.daily = { day: today(), count: dayCount + 1 };
@@ -967,7 +970,7 @@
         if (o.id === cur) label = `${o.name}（${o.levelLabel}）${won ? "<small>勝ったことがある相手（金のふち）</small>" : ""}`;
       } else {
         b.classList.add("locked"); b.textContent = "🔒"; b.setAttribute("aria-label", `まだ出会っていない相手（${o.unlock.text}）`);
-        b.addEventListener("click", () => { $("opp-pick-label").textContent = `🔒 ？？？：${o.unlock.text}`; });
+        b.addEventListener("click", () => { const now = o.unlock.streak ? ((st.byOpp[o.unlock.opponent] || {}).streak || 0) : 0; $("opp-pick-label").textContent = `🔒 ？？？：${o.unlock.text}${o.unlock.streak && now ? `（いま${now}連勝）` : ""}`; });
       }
       box.appendChild(b);
     });

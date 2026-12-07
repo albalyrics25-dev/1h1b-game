@@ -283,6 +283,14 @@
       lines: { win: "まだ、僕の本気には届かないよ。", lose: "……参った。君は本当に強いね。", draw: "ここまで互角とは……面白い。" },
       image: "assets/opp_souma_true_icon.webp", icon: "assets/opp_souma_true_icon.webp", iconFace: FACE_SOUMA_TRUE,
       hidden: true, unlock: { opponent: "souma", wins: 3, text: "蒼真に3回勝つと解放" }
+    },
+    {
+      id: "soft_true", name: "花音・覚醒", reading: "かのん・かくせい", level: "ultra", levelLabel: "真・最強", mark: "花", color: "#6b3f9e",
+      profile: "隠しボス。いちばんやさしくて、いちばん強い",
+      full: "assets/opp_soft_true_full.webp", fullScale: 0.95, appear: "ふふ、ここまで来たんだね。じゃあ、本気で遊ぼう？",
+      lines: { win: "ふふ、勝っちゃった。もう一回、遊ぼう？", lose: "すごい……本気の私に勝っちゃうなんて。", draw: "本気でも互角なんだ……なんだか嬉しいな" },
+      image: "assets/opp_soft_true_full.webp", icon: "assets/opp_soft_true_full.webp", iconFace: { x: 0.47, y: 0.16, zoom: 2.5, aspect: 1536 / 1024 },
+      hidden: true, unlock: { opponent: "souma_true", streak: 5, text: "蒼真・覚醒に5連勝すると解放（引き分けは連勝のまま）" }
     }
   ];
 
@@ -306,9 +314,9 @@
     { min: 25, name: "優等生", frame: "platinum", badge: "🏅" },
     { min: 40, name: "首席", frame: "rainbow", badge: "👑" }
   ];
-  const WIN_POINTS = { hinata: 1, soft: 1, mid: 2, souma: 2, rival: 2, strong: 3, souma_true: 3 };
+  const WIN_POINTS = { hinata: 1, soft: 1, mid: 2, souma: 2, rival: 2, strong: 3, souma_true: 3, soft_true: 3 };
 
-  const ORDER = ["soft", "hinata", "mid", "souma", "rival", "strong", "souma_true"];
+  const ORDER = ["soft", "hinata", "mid", "souma", "rival", "strong", "souma_true", "soft_true"];
   OPPONENTS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const SHOW_DRAFT = typeof location !== "undefined" && /[?&]draft=1/.test(location.search);
   const ACTIVE = OPPONENTS.filter((o) => o.ready !== false || SHOW_DRAFT);
