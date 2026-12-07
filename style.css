@@ -766,3 +766,4 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
   .head-actions .btn.tiny { padding: 4px 6px; font-size: 12px; min-height: 30px; }
   .mode-label { font-size: 12px; padding: 2px 6px; }
 }
+.avatar.rank-kanon { border-color: #f6d36b; box-shadow: 0 0 0 2px #6b3f9e, 0 0 0 4px #f6d36b, 0 0 14px rgba(160,100,220,0.95); }

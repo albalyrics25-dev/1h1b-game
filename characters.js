@@ -359,7 +359,13 @@
 
   const FIGURES = { flare: "assets/figure_flare.webp", aqua: "assets/figure_aqua.webp", aeru: "assets/figure_aeru.webp", terra: "assets/figure_terra.webp", luce: "assets/figure_luce.webp", noir: "assets/figure_noir.webp" };
 
-  const api = { FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
+  const KANON_REWARDS = [
+    { at: 3, id: "mark", text: "名前の横に⚜️の紋章がついた！（花音に認められた生徒）" },
+    { at: 5, id: "armchair", text: "寮の部屋に「ひじ掛け椅子」が届いたよ！" },
+    { at: 10, id: "frame", text: "顔の枠が、紫と金の特別な枠になった！" }
+  ];
+
+  const api = { KANON_REWARDS, FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.H1B_CHARS = api;
 })(typeof window !== "undefined" ? window : this);

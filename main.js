@@ -87,6 +87,8 @@
   function today() { const d = new Date(Date.now() - DAY_START_HOUR * 3600 * 1000); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
   function dailyCount(st) { st = st || loadStats(); return st.daily && st.daily.day === today() ? st.daily.count : 0; }
 
+  function kanonWins(st) { return (((st || loadStats()).byOpp || {}).soft_true || {}).win || 0; }
+  function hasKanon(id, st) { const r = C.KANON_REWARDS.find((x) => x.id === id); return !!r && kanonWins(st) >= r.at; }
   function opponentById(id) { return C.OPPONENTS.find((o) => o.id === id) || C.OPPONENTS[0]; }
   function isUnlocked(o, st) {
     if (!o.unlock) return true;
@@ -654,7 +656,10 @@
     const dailyMsg = !counts ? "\n（今日の絆・称号のご褒美はおしまい。対戦は自由に遊べるよ）"
       : dayCount === 0 ? `\n☀ 今日はじめての対戦！ ${pf.name}との絆 +2`
       : dayCount + 1 === DAILY_LIMIT ? `\n🌙 今日のご褒美は${DAILY_LIMIT}回ぶん、たまったよ。続きはまた明日！` : "";
-    const unlockMsg = rankMsg + bondMsg + dailyMsg + newly.map((o) => o.hidden ? `\n🔓 隠しボス「${o.name}」が解放されました！` : `\n✨ 新しい対戦相手「${o.name}」が現れた！`).join("");
+    const kanonGift = outcome === "win" && S.opp.id === "soft_true" ? C.KANON_REWARDS.find((x) => x.at === rec.win) : null;
+    const kanonMsg = kanonGift ? `\n🎁 花音・覚醒に${kanonGift.at}勝！ ${kanonGift.text}` : "";
+    if (kanonMsg && !rankMsg && !newly.length) setTimeout(() => SND.play("correct"), 1300);
+    const unlockMsg = rankMsg + kanonMsg + bondMsg + dailyMsg + newly.map((o) => o.hidden ? `\n🔓 隠しボス「${o.name}」が解放されました！` : `\n✨ 新しい対戦相手「${o.name}」が現れた！`).join("");
     const games = st.battle.win + st.battle.lose + st.battle.draw;
     let askFeedback = false;
     try { askFeedback = !!FEEDBACK_URL && games >= 3 && localStorage.getItem(ASK_KEY) !== "done"; if (askFeedback) localStorage.setItem(ASK_KEY, "done"); } catch (e) {  }
@@ -749,7 +754,7 @@
   function renderRoom() {
     showFairyArrive(checkNewFairies());
     const box = $("room-furniture"); box.innerHTML = "";
-    (C.FURNITURE || []).filter((f) => f.image && f.initial).forEach((f) => {
+    (C.FURNITURE || []).filter((f) => f.image && (f.initial || (f.id === "armchair" && hasKanon("armchair")))).forEach((f) => {
       const img = document.createElement("img");
       img.className = "furn"; img.src = f.image; img.alt = f.name; img.draggable = false;
       img.style.left = f.x + "%"; img.style.top = f.y + "%"; img.style.width = f.w + "%";
@@ -786,8 +791,10 @@
     const wins = schoolPoints(), r = rankFor(wins), nx = nextRank(wins);
     const face = $("profile-face");
     renderAvatar(face, playerAvatar() || partner());
-    face.className = face.className.replace(/\brank-\S+/g, "").trim() + " rank-" + r.frame;
-    $("profile-name").textContent = playerName() || "名前なし";
+    const kst = loadStats();
+    face.className = face.className.replace(/\brank-\S+/g, "").trim() + " rank-" + (hasKanon("frame", kst) ? "kanon" : r.frame);
+    $("profile-name").textContent = (playerName() || "名前なし") + (hasKanon("mark", kst) ? " ⚜️" : "");
+    $("profile-name").title = hasKanon("mark", kst) ? "⚜️ 花音に認められた生徒" : "";
     $("profile-rank").textContent = "🎓 " + r.name + (r.badge ? " " + r.badge : "");
     const pp = partner(), mate = $("profile-mate");
     mate.hidden = !hasBond(pp.id, "title"); mate.textContent = `🤝 ${pp.name}の相棒`;
