@@ -36,9 +36,22 @@ function getDb() {
   return (dbp = dbp || firebaseDb(window.H1B_FIREBASE_CONFIG));
 }
 
+const cursor = { secret: 0, guess: 0 };
+const filled = (a) => a.filter((v) => v !== undefined).length;
+const isFull = (a) => a.length === 4 && filled(a) === 4;
+function nextEmpty(a, from) { for (let k = 0; k < 4; k++) { const i = (from + k) % 4; if (a[i] === undefined) return i; } return -1; }
+function trim(a) { while (a.length && a[a.length - 1] === undefined) a.pop(); }
 function renderSlots(id, input) {
+  const kind = id === "ol-guess-slots" ? "guess" : "secret";
   const box = $(id); box.innerHTML = "";
-  for (let i = 0; i < 4; i++) { const d = document.createElement("div"); d.className = "slot" + (input[i] === undefined ? " empty" : ""); d.textContent = input[i] ?? "＿"; box.appendChild(d); }
+  if (!filled(input) && cursor[kind] < 0) cursor[kind] = 0;
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement("button"); d.type = "button";
+    d.className = "slot" + (input[i] === undefined ? " empty" : "") + (i === cursor[kind] ? " cur" : "");
+    d.textContent = input[i] ?? "＿"; d.setAttribute("aria-label", `${i + 1}桁目`);
+    d.onclick = () => { cursor[kind] = cursor[kind] === i ? -1 : i; renderSlots(id, kind === "guess" ? guessIn : secretIn); };
+    box.appendChild(d);
+  }
 }
 function keypad(kind, get, onChange, msg) {
   const pad = document.querySelector(`[data-ol-keypad="${kind}"]`);
@@ -46,19 +59,75 @@ function keypad(kind, get, onChange, msg) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.dataset.n = n;
     b.onclick = () => {
       const a = get(); if (!a) return;
-      if (a.length >= 4) return msg("4桁まで入力できます");
-      if (a.includes(n)) return msg("同じ数字は使えません");
-      if (!a.length && n === 0) return msg("先頭に0は使えません");
-      a.push(n); msg(""); onChange();
+      let pos = cursor[kind];
+      if (pos < 0 || pos >= 4) pos = nextEmpty(a, 0);
+      if (pos < 0) return msg("4桁まで入力できます（変えたいときは枠をタップ）");
+      if (a.some((v, i) => v === n && i !== pos)) return msg("同じ数字は使えません");
+      if (pos === 0 && n === 0) return msg("先頭に0は使えません");
+      a[pos] = n; cursor[kind] = nextEmpty(a, pos + 1); msg(""); onChange();
     };
     pad.appendChild(b);
   });
   const back = document.createElement("button"); back.type = "button"; back.textContent = "↩ 1つ消す"; back.className = "wide";
-  back.onclick = () => { const a = get(); if (a && a.length) { a.pop(); onChange(); } };
+  back.onclick = () => {
+    const a = get(); if (!a || !filled(a)) return;
+    let pos = cursor[kind];
+    if (!(pos >= 0 && a[pos] !== undefined)) { pos = -1; a.forEach((v, k) => { if (v !== undefined) pos = k; }); }
+    a[pos] = undefined; trim(a); cursor[kind] = pos; onChange();
+  };
   const clear = document.createElement("button"); clear.type = "button"; clear.textContent = "全消し"; clear.className = "wide clear";
-  clear.onclick = () => { const a = get(); if (a) { a.length = 0; onChange(); } };
+  clear.onclick = () => { const a = get(); if (a) { a.length = 0; cursor[kind] = 0; onChange(); } };
   pad.append(back, clear);
 }
+
+let posMemo = [], pmSel = -1;
+function buildMemo() {
+  const box = $("ol-memo"); box.innerHTML = "";
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].forEach((n) => {
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "memo-cell"; b.dataset.state = "";
+    b.innerHTML = `<span class="d">${n}</span><span class="m"></span>`;
+    b.onclick = () => {
+      if (pmSel >= 0) { pickPos(n); return; }
+      const next = { "": "ok", ok: "ng", ng: "" }[b.dataset.state];
+      b.dataset.state = next; b.className = "memo-cell" + (next ? " " + next : "");
+      b.querySelector(".m").textContent = { "": "", ok: "○", ng: "×" }[next];
+    };
+    box.appendChild(b);
+  });
+  renderPos();
+}
+function renderPos() {
+  const box = $("ol-pm-cells"); box.innerHTML = "";
+  for (let i = 0; i < 4; i++) {
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "pm-cell" + (posMemo[i] === undefined ? " empty" : "") + (i === pmSel ? " sel" : "");
+    b.textContent = posMemo[i] ?? "?"; b.setAttribute("aria-label", `${i + 1}桁目の予想`);
+    b.onclick = () => { pmSel = pmSel === i ? -1 : i; renderPos(); };
+    box.appendChild(b);
+  }
+  $("ol-memo").classList.toggle("picking", pmSel >= 0);
+  $("ol-memo-title").hidden = pmSel >= 0; $("ol-memo-hint").hidden = pmSel < 0;
+  $("ol-memo").querySelectorAll(".memo-cell").forEach((c, k) => {
+    const d = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9][k];
+    c.disabled = pmSel === 0 && d === 0;
+    c.classList.toggle("chosen", pmSel >= 0 && posMemo[pmSel] === d);
+  });
+}
+function pickPos(d) {
+  if (posMemo[pmSel] === d) posMemo[pmSel] = undefined;
+  else { posMemo.forEach((v, k) => { if (v === d && k !== pmSel) posMemo[k] = undefined; }); posMemo[pmSel] = d; }
+  pmSel = -1; renderPos();
+}
+$("ol-pm-use").onclick = () => {
+  if (!state || !state.myTurn) return;
+  if (!posMemo.some((v) => v !== undefined)) { $("ol-play-msg").textContent = "場所の予想に数字を入れてね"; return; }
+  guessIn = posMemo.slice(0, 4); trim(guessIn); cursor.guess = nextEmpty(guessIn, 0); pmSel = -1; renderPos();
+  $("ol-play-msg").textContent = isFull(guessIn) ? "" : "空いている枠に数字を入れてね";
+  renderSlots("ol-guess-slots", guessIn); markUsed("guess", guessIn);
+};
+buildMemo();
+
 function markUsed(kind, a) { document.querySelectorAll(`[data-ol-keypad="${kind}"] button[data-n]`).forEach((b) => b.classList.toggle("used", a.includes(Number(b.dataset.n)))); }
 
 let secretIn = [], guessIn = [], client = null, state = null, mySecret = null, timerId = null, timeLeft = 0, timerKey = "";
@@ -108,7 +177,7 @@ $("ol-join").onclick = async () => {
 };
 document.querySelectorAll("[data-ol-quit]").forEach((b) => (b.onclick = () => { if (client) client.leave(); clearResume(); location.href = "online.html"; }));
 
-$("ol-secret-random").onclick = () => { if (mySecret) return; secretIn = H.makeSecret(); renderSlots("ol-secret-slots", secretIn); markUsed("secret", secretIn); };
+$("ol-secret-random").onclick = () => { if (mySecret) return; secretIn = H.makeSecret(); cursor.secret = -1; renderSlots("ol-secret-slots", secretIn); markUsed("secret", secretIn); };
 $("ol-secret-ok").onclick = () => {
   if (mySecret) return;
   if (!H.isValid(secretIn)) { $("ol-secret-msg").textContent = "4桁の秘密の数字を決めてね"; return; }
@@ -117,8 +186,9 @@ $("ol-secret-ok").onclick = () => {
 };
 $("ol-call").onclick = () => {
   if (!state || !state.myTurn) return;
-  if (guessIn.length !== 4) { $("ol-play-msg").textContent = "4桁入力してね！"; return; }
-  if (client.call(guessIn)) { guessIn = []; renderSlots("ol-guess-slots", guessIn); markUsed("guess", guessIn); $("ol-play-msg").textContent = ""; }
+  if (pmSel >= 0) { pmSel = -1; renderPos(); }
+  if (!isFull(guessIn)) { $("ol-play-msg").textContent = "4桁入力してね！"; return; }
+  if (client.call(guessIn)) { guessIn = []; cursor.guess = 0; renderSlots("ol-guess-slots", guessIn); markUsed("guess", guessIn); $("ol-play-msg").textContent = ""; }
 };
 $("ol-giveup").onclick = () => { if (confirm("あきらめますか？（負けになります）")) client.surrender(); };
 $("ol-back").onclick = () => { clearResume(); location.href = "online.html"; };
@@ -217,7 +287,7 @@ function render(d) {
       stopTimer(); timerKey = key;
       if (key) {
         timeLeft = TURN_SECONDS; $("ol-timer").textContent = "⏱ " + timeLeft;
-        timerId = setInterval(() => { timeLeft--; $("ol-timer").textContent = "⏱ " + timeLeft; if (timeLeft > 0 && timeLeft <= 5) SND.play("tick"); if (timeLeft <= 0) { stopTimer(); guessIn = []; renderSlots("ol-guess-slots", guessIn); client.skip(); $("ol-play-msg").textContent = "時間切れ！ターンはスキップ"; } }, 1000);
+        timerId = setInterval(() => { timeLeft--; $("ol-timer").textContent = "⏱ " + timeLeft; if (timeLeft > 0 && timeLeft <= 5) SND.play("tick"); if (timeLeft <= 0) { stopTimer(); guessIn = []; cursor.guess = 0; renderSlots("ol-guess-slots", guessIn); client.skip(); $("ol-play-msg").textContent = "時間切れ！ターンはスキップ"; } }, 1000);
       } else $("ol-timer").textContent = "⏱ --";
     }
     return;

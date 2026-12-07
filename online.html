@@ -110,6 +110,17 @@
         <div class="hist"><h3>あなたのコール</h3><ol id="ol-hist-me"></ol></div>
         <div class="hist"><h3 id="ol-hist-op-title">相手のコール</h3><ol id="ol-hist-op"></ol></div>
       </div>
+      <div class="memo">
+        <p class="memo-pick-hint" id="ol-memo-hint" hidden>▼ 予想する数字をえらんでね（もう一度押すと消す）</p>
+        <h3 id="ol-memo-title">📝 メモ用<span class="memo-note">（答えには入りません）</span><small class="memo-how">タップで ○→×→空</small></h3>
+        <div class="memo-row" id="ol-memo"></div>
+        <div class="pos-memo">
+          <span class="pm-label">場所の予想</span>
+          <span class="pm-cells" id="ol-pm-cells"></span>
+          <button class="pm-use" id="ol-pm-use" type="button">答えに入れる</button>
+        </div>
+      </div>
+      <p class="input-label">✏ 答えを入力<small class="input-how">枠をタップすると、その場所に入るよ</small></p>
       <div class="slots" id="ol-guess-slots"></div>
       <p class="msg" id="ol-play-msg"></p>
       <div class="keypad" data-ol-keypad="guess"></div>
