@@ -767,3 +767,23 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
   .mode-label { font-size: 12px; padding: 2px 6px; }
 }
 .avatar.rank-kanon { border-color: #f6d36b; box-shadow: 0 0 0 2px #6b3f9e, 0 0 0 4px #f6d36b, 0 0 14px rgba(160,100,220,0.95); }
+.cert { position: relative; container-type: inline-size; width: 100%; aspect-ratio: 1536 / 1024; color: #1f2752; font-family: "Shippori Mincho", "Yu Mincho", "Hiragino Mincho ProN", serif; line-height: 1.2; }
+.cert img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cert > span { position: absolute; left: 30%; width: 41%; text-align: center; white-space: nowrap; }
+.cert-title { top: 19.5%; font-size: 6cqw; font-weight: 800; letter-spacing: 0.08em; }
+.cert-sub { top: 29.6%; font-size: 2.2cqw; font-weight: 600; color: #8a6a1c; letter-spacing: 0.2em; }
+.cert-name { top: 39.6%; font-size: 4.4cqw; font-weight: 800; letter-spacing: 0.06em; overflow: hidden; text-overflow: ellipsis; }
+.cert-body { top: 51.6%; font-size: 2.15cqw; font-weight: 600; display: flex; flex-direction: column; gap: 0.35em; align-items: center; }
+.cert-note { top: 61.4%; font-size: 1.75cqw; font-weight: 600; color: #6b4e14; }
+.cert-date { top: 65.6%; text-align: right !important; left: 30% !important; width: 38% !important; font-size: 1.75cqw; font-weight: 600; }
+.cert-card { max-width: 420px; width: 92vw; max-height: 86vh; overflow-y: auto; }
+.cert-list { display: flex; flex-direction: column; gap: 10px; }
+.cert-thumb { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+.cert-big { position: fixed; inset: 0; z-index: 60; background: rgba(10, 8, 20, 0.92); display: flex; align-items: center; justify-content: center; }
+.cert-big[hidden] { display: none; }
+.cert-big .cert { width: min(96vw, 140vh); }
+.cert-big.rot .cert { width: min(96vh, 140vw); transform: rotate(90deg); flex: none; }
+.cert-scroll { filter: drop-shadow(0 0 6px rgba(255, 215, 120, 0.95)); animation: certGlow 1.6s ease-in-out infinite; }
+@keyframes certGlow { 50% { filter: drop-shadow(0 0 14px rgba(255, 230, 150, 1)); } }
+.opp-pick-btn.teacher .avatar { box-shadow: 0 0 0 2px #f6d36b, 0 0 10px rgba(246, 211, 107, 0.9); }
+#cert-overlay { z-index: 40; }

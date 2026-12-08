@@ -36,7 +36,7 @@
       id: "noir", name: "ノワール", element: "闇", gender: "男", trait: "無愛想だけど心が綺麗", mark: "🌙", color: "#9b7fd1",
       greeting: "……いいけど",
       lines: { win: "……やるな", lose: "……次がある", draw: "……悪くない勝負だ", correct: "……正解だ。頑張ったな" },
-      image: "assets/fairy_noir_stand.webp", icon: "assets/fairy_noir_icon.webp", face: { x: 0.5, y: 0.32, zoom: 1.7 }, locked: true, meet: { rank: 40, figures: 2, beat: "souma_true" }, unlock: "称号「首席」＋フィギュア2つ＋隠しボスに勝つと舞い降りる"
+      image: "assets/fairy_noir_stand.webp", icon: "assets/fairy_noir_icon.webp", face: { x: 0.5, y: 0.32, zoom: 1.7 }, locked: true, meet: { rank: 40, figures: 2, beat: "souma_true" }, unlock: "称号「特待生」＋フィギュア2つ＋隠しボスに勝つと舞い降りる"
     }
   ];
 
@@ -295,6 +295,7 @@
   ];
 
   const FURNITURE = [
+    { id: "desk", name: "机", initial: true, image: "assets/furniture_desk.webp", x: 22, y: 33, w: 56, z: 2 },
     { id: "curtain", name: "カーテン", initial: true, image: "assets/furniture_curtain.webp", x: 18.7, y: 9.7, w: 49.7, skewY: 3.6, z: 1 },
     { id: "closet", name: "クローゼット", initial: true, image: "assets/furniture_closet.webp", x: 73.7, y: 18.6, w: 26.5, z: 2 },
     { id: "bed", name: "ベッド", initial: true, image: "assets/furniture_bed.webp", x: -13, y: 37.7, w: 40, z: 3 },
@@ -312,8 +313,26 @@
     { min: 8, name: "中級生", frame: "silver", badge: "⭐" },
     { min: 15, name: "上級生", frame: "gold", badge: "🌟" },
     { min: 25, name: "優等生", frame: "platinum", badge: "🏅" },
-    { min: 40, name: "首席", frame: "rainbow", badge: "👑" }
+    { min: 40, name: "特待生", frame: "rainbow", badge: "🎖️" }
   ];
+
+  const OPP_GRADE = { soft: 0, hinata: 0, mid: 1, souma: 1, rival: 2, strong: 3, souma_true: 4, soft_true: 5 };
+
+  const TEACHER = {
+    id: "teacher", name: "先生", reading: "せんせい", mark: "師", color: "#3b3366",
+    full: "assets/teacher_full.webp", fullScale: 1.0,
+    image: "assets/teacher_full.webp", icon: "assets/teacher_full.webp", iconFace: { x: 0.49, y: 0.12, zoom: 3.4, aspect: 1536 / 1024 },
+    profile: "ルミナリア学園の先生。進級テストの相手",
+    appear: "進級テストを始めます。落ち着いていきましょう。",
+    lines: { win: "今回は不合格です。また挑戦してください。", lose: "合格です。よく頑張りましたね。", draw: "引き分けですね。もう一度挑戦しましょう。" },
+    tests: [
+      { level: "mid", levelLabel: "進級テスト・初級" },
+      { level: "rival", levelLabel: "進級テスト・中級" },
+      { level: "strong", levelLabel: "進級テスト・上級" },
+      { level: "hard", levelLabel: "進級テスト・優等" },
+      { level: "ultra", levelLabel: "進級テスト・特待" }
+    ]
+  };
   const WIN_POINTS = { hinata: 1, soft: 1, mid: 2, souma: 2, rival: 2, strong: 3, souma_true: 3, soft_true: 3 };
 
   const ORDER = ["soft", "hinata", "mid", "souma", "rival", "strong", "souma_true", "soft_true"];
@@ -365,7 +384,7 @@
     { at: 10, id: "frame", text: "顔の枠が、紫と金の特別な枠になった！" }
   ];
 
-  const api = { KANON_REWARDS, FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
+  const api = { OPP_GRADE, TEACHER, KANON_REWARDS, FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.H1B_CHARS = api;
 })(typeof window !== "undefined" ? window : this);

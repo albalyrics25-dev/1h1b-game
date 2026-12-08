@@ -78,6 +78,19 @@
   function bondNext(n) { return C.BOND_REWARDS.find((r) => r.at > n) || null; }
   function hasBond(id, rewardId, st) { const r = C.BOND_REWARDS.find((x) => x.id === rewardId); return !!r && r.ready && bondCount(id, st) >= r.at; }
   function nextRank(wins) { return C.RANKS.find((x) => x.min > wins) || null; }
+  function gradeOf(st) {
+    st = st || loadStats();
+    if (typeof st.grade === "number") return Math.min(st.grade, C.RANKS.length - 1);
+    return C.RANKS.indexOf(rankFor(schoolPoints(st)));
+  }
+  function rankOf(st) { return C.RANKS[gradeOf(st)]; }
+  function nextGrade(st) { return C.RANKS[gradeOf(st) + 1] || null; }
+  function testReady(st) { st = st || loadStats(); const nx = nextGrade(st); return !!nx && schoolPoints(st) >= nx.min; }
+  function teacherFor(st) {
+    const g = gradeOf(st), t = C.TEACHER.tests[Math.min(g, C.TEACHER.tests.length - 1)];
+    const nx = C.RANKS[g + 1];
+    return Object.assign({}, C.TEACHER, { level: t.level, levelLabel: t.levelLabel, appear: nx ? `${nx.name}への進級テストを始めます。落ち着いていきましょう。` : C.TEACHER.appear, test: true });
+  }
   function schoolPoints(st) {
     st = st || loadStats(); let pts = 0;
     Object.entries(st.rankWins || st.byOpp || {}).forEach(([id, r]) => { pts += (typeof r === "number" ? r : (r.win || 0)) * (C.WIN_POINTS[id] || 1); });
@@ -89,19 +102,25 @@
 
   function kanonWins(st) { return (((st || loadStats()).byOpp || {}).soft_true || {}).win || 0; }
   function hasKanon(id, st) { const r = C.KANON_REWARDS.find((x) => x.id === id); return !!r && kanonWins(st) >= r.at; }
-  function opponentById(id) { return C.OPPONENTS.find((o) => o.id === id) || C.OPPONENTS[0]; }
-  function isUnlocked(o, st) {
+  function opponentById(id) { if (id === "teacher") return teacherFor(); return C.OPPONENTS.find((o) => o.id === id) || C.OPPONENTS[0]; }
+  function oldUnlocked(o, st) {
     if (!o.unlock) return true;
-    const rec = (st || loadStats()).byOpp[o.unlock.opponent];
+    const rec = st.byOpp[o.unlock.opponent];
     if (o.unlock.streak) return !!rec && (rec.bestStreak || 0) >= o.unlock.streak;
     return !!rec && rec.win >= o.unlock.wins;
   }
+  function isUnlocked(o, st) {
+    st = st || loadStats();
+    if ((st.keepUnlocked || {})[o.id]) return true;
+    return gradeOf(st) >= (C.OPP_GRADE[o.id] || 0);
+  }
+  function unlockText(o) { return `${C.RANKS[C.OPP_GRADE[o.id] || 0].name}になると登場`; }
 
   function isLocked(f) { return !!f.locked && !((loadStats().fairy || {})[f.id]); }
   function figureCount(st) { return C.FAIRIES.filter((f) => C.FIGURES[f.id] && hasBond(f.id, "figure", st)).length; }
   function meetReady(f, st) {
     const m = f.meet; if (!m) return false;
-    if (schoolPoints(st) < m.rank || figureCount(st) < m.figures) return false;
+    if (rankOf(st).min < m.rank || figureCount(st) < m.figures) return false;
     return !m.beat || ((st.byOpp[m.beat] || {}).win || 0) > 0;
   }
   function checkNewFairies() {
@@ -633,7 +652,13 @@
     const bondBefore = st.bond[pf.id] || 0;
     if (counts) {
       st.bond[pf.id] = bondBefore + (dayCount === 0 ? 2 : 1);
-      if (outcome === "win") st.rankWins[S.opp.id] = (st.rankWins[S.opp.id] || 0) + 1;
+      if (outcome === "win" && !S.opp.test && (C.OPP_GRADE[S.opp.id] || 0) >= gradeOf(st)) st.rankWins[S.opp.id] = (st.rankWins[S.opp.id] || 0) + 1;
+    }
+    let promoted = null;
+    if (S.opp.test && outcome === "win" && testReady(st)) {
+      st.grade = gradeOf(st) + 1; promoted = C.RANKS[st.grade];
+      st.certs = (st.certs || []).concat([{ rank: promoted.name, date: new Date().toISOString().slice(0, 10) }]);
+      st.certNew = true;
     }
     const bondReward = C.BOND_REWARDS.find((r) => r.at > bondBefore && r.at <= (st.bond[pf.id] || 0)) || null;
     saveStats(st);
@@ -645,27 +670,28 @@
     $("turn-label").textContent = title;
     $("timer").textContent = "⏱ --"; $("timer").classList.remove("danger");
     const oppView = { win: "lose", lose: "win", draw: "draw" }[outcome];
-    const ptsNow = schoolPoints(st), ptsGot = outcome === "win" && counts ? (C.WIN_POINTS[S.opp.id] || 1) : 0;
-    const rankBefore = rankFor(ptsNow - ptsGot), rankNow = rankFor(ptsNow);
-    const rankMsg = rankNow !== rankBefore ? `\n🎓 「${rankNow.name}」に進級しました！` : "";
-    if (rankMsg && !newly.length) setTimeout(() => SND.play("correct"), 1300);
+    const lowGrade = outcome === "win" && !S.opp.test && (C.OPP_GRADE[S.opp.id] || 0) < gradeOf(st);
+    const rankMsg = promoted ? `\n🎓 「${promoted.name}」に進級しました！ 寮の部屋の机に賞状が届いたよ` :
+      S.opp.test ? "\n📝 進級テストは、何度でも挑戦できるよ" :
+      (testReady(st) && outcome === "win" ? `\n📝 点がたまった！ 先生の進級テストを受けられるよ（学校へ行く → 先生）` : "") + (lowGrade ? "\n（下の学年の相手なので、点は入らないよ）" : "");
+    if (promoted && !newly.length) setTimeout(() => SND.play("correct"), 1300);
     const bondMsg = !bondReward ? "" : bondReward.ready
       ? `\n💗 ${pf.name}との絆が${bondReward.at}回に！ ${{ secret: `${pf.name}が特別な話をしてくれた！`, title: `称号「${pf.name}の相棒」をもらった！`, sparkle: `${pf.name}がキラキラ光るようになった！`, figure: `${pf.name}のフィギュアをもらった！寮の部屋とコレクションに飾ったよ`, wand: "寮の部屋に宝箱が届いたよ！" }[bondReward.id]}`
       : `\n💗 ${pf.name}との絆が${bondReward.at}回に！ ${bondReward.name}は、もうすぐ届くよ`;
-    if (bondMsg && bondReward.ready && !rankMsg && !newly.length) setTimeout(() => SND.play("correct"), 1300);
+    if (bondMsg && bondReward.ready && !promoted && !newly.length) setTimeout(() => SND.play("correct"), 1300);
     const dailyMsg = !counts ? "\n（今日の絆・称号のご褒美はおしまい。対戦は自由に遊べるよ）"
       : dayCount === 0 ? `\n☀ 今日はじめての対戦！ ${pf.name}との絆 +2`
       : dayCount + 1 === DAILY_LIMIT ? `\n🌙 今日のご褒美は${DAILY_LIMIT}回ぶん、たまったよ。続きはまた明日！` : "";
     const kanonGift = outcome === "win" && S.opp.id === "soft_true" ? C.KANON_REWARDS.find((x) => x.at === rec.win) : null;
     const kanonMsg = kanonGift ? `\n🎁 花音・覚醒に${kanonGift.at}勝！ ${kanonGift.text}` : "";
-    if (kanonMsg && !rankMsg && !newly.length) setTimeout(() => SND.play("correct"), 1300);
+    if (kanonMsg && !promoted && !newly.length) setTimeout(() => SND.play("correct"), 1300);
     const unlockMsg = rankMsg + kanonMsg + bondMsg + dailyMsg + newly.map((o) => o.hidden ? `\n🔓 隠しボス「${o.name}」が解放されました！` : `\n✨ 新しい対戦相手「${o.name}」が現れた！`).join("");
     const games = st.battle.win + st.battle.lose + st.battle.draw;
     let askFeedback = false;
     try { askFeedback = !!FEEDBACK_URL && games >= 3 && localStorage.getItem(ASK_KEY) !== "done"; if (askFeedback) localStorage.setItem(ASK_KEY, "done"); } catch (e) {  }
     showResult(title, `${S.opp.name}の数字は ${S.cSecret.join("")}（ラウンド ${S.round}）${unlockMsg}`,
-      counts && dayCount + 1 === DAILY_LIMIT && !bondReward && !rankMsg ? say(pf, "daily_end", "今日はたくさん遊んだね！続きはまた明日！") :
-      bondReward && bondReward.id === "secret" ? (C.BOND_SECRET[pf.id] || "").replace(/\{名前\}/g, playerName() || "あなた") : rankMsg ? sayNamed(partner(), "rankup") : outcome === "win" && st.streak >= 3 ? sayNamed(partner(), "streak") : say(partner(), outcome, partner().lines[outcome]),
+      counts && dayCount + 1 === DAILY_LIMIT && !bondReward && !promoted ? say(pf, "daily_end", "今日はたくさん遊んだね！続きはまた明日！") :
+      bondReward && bondReward.id === "secret" ? (C.BOND_SECRET[pf.id] || "").replace(/\{名前\}/g, playerName() || "あなた") : promoted ? sayNamed(partner(), "rankup") : outcome === "win" && st.streak >= 3 ? sayNamed(partner(), "streak") : say(partner(), outcome, partner().lines[outcome]),
       S.opp, S.opp.lines[oppView] || "",
       { win: outcome === "win", boss: outcome === "win" && !!S.opp.hidden, logo: { win: "victory", lose: "lose" }[outcome], ask: askFeedback && !(bondReward && bondReward.id === "wand"), chest: !!(bondReward && bondReward.id === "wand") });
   }
@@ -733,8 +759,8 @@
     const total = st.battle.win + st.battle.lose + st.battle.draw;
     const rate = total ? Math.round((st.battle.win / total) * 100) + "%" : "—";
     $("stats-body").innerHTML =
-      `<p>🎓 称号：${rankFor(schoolPoints(st)).name}（成績 ${schoolPoints(st)}点）</p>` +
-      `<p class="sub">陽向に勝つと1点、蒼真は2点、隠しボスは3点</p>` +
+      `<p>🎓 称号：${rankOf(st).name}（成績 ${schoolPoints(st)}点）</p>` +
+      `<p class="sub">自分の学年以上の相手に勝つと点が入る（下の学年の相手は点なし）。点がたまったら先生の進級テスト</p>` +
       `<p>⚔ 対戦：${st.battle.win}勝 ${st.battle.lose}敗 ${st.battle.draw}分（勝率 ${rate}）</p>` +
       C.OPPONENTS.filter((o) => isUnlocked(o, st)).map((o) => {
         const r = st.byOpp[o.id] || { win: 0, lose: 0, draw: 0 };
@@ -764,6 +790,11 @@
       if (f.skewY) { img.style.transformOrigin = "left top"; img.style.transform = `skewY(${f.skewY}deg)`; }
       box.appendChild(img);
     });
+    if (loadStats().certNew) {
+      const sc = document.createElement("img"); sc.className = "furn tappable cert-scroll"; sc.src = "assets/cert_scroll.webp"; sc.alt = "届いた賞状"; sc.draggable = false;
+      Object.assign(sc.style, { left: "35%", top: "31%", width: "26%", zIndex: 3 }); sc.dataset.furn = "desk"; box.appendChild(sc);
+    }
+    box.querySelectorAll('[data-furn="desk"]').forEach((d) => d.classList.add("tappable"));
     const p = partner();
     renderAvatar($("room-fairy"), p, "stand");
     renderWandAndChest(p);
@@ -788,7 +819,7 @@
     $("room-practice").classList.toggle("guide", guide);
   }
   function renderProfile() {
-    const wins = schoolPoints(), r = rankFor(wins), nx = nextRank(wins);
+    const pst = loadStats(), wins = schoolPoints(pst), r = rankOf(pst), nx = nextGrade(pst);
     const face = $("profile-face");
     renderAvatar(face, playerAvatar() || partner());
     const kst = loadStats();
@@ -799,8 +830,8 @@
     const pp = partner(), mate = $("profile-mate");
     mate.hidden = !hasBond(pp.id, "title"); mate.textContent = `🤝 ${pp.name}の相棒`;
     const from = r.min, to = nx ? nx.min : r.min;
-    $("profile-bar-fill").style.width = nx ? Math.round(((wins - from) / (to - from)) * 100) + "%" : "100%";
-    $("profile-next").textContent = nx ? `${nx.name}まで あと${nx.min - wins}点` : `成績${wins}点・最高の称号！`;
+    $("profile-bar-fill").style.width = nx ? Math.min(100, Math.round(((wins - from) / (to - from)) * 100)) + "%" : "100%";
+    $("profile-next").textContent = !nx ? `成績${wins}点・最高の称号！` : testReady(pst) ? `📝 進級テストを受けられる！` : `${nx.name}まで あと${nx.min - wins}点`;
   }
   function wandOpened(id, st) { st = st || loadStats(); return !!(st.wand && st.wand[id]); }
   function placeWand(w, p) {
@@ -894,10 +925,34 @@
   function practiceDone() { try { return localStorage.getItem(PRACTICE_KEY) === "yes"; } catch (e) { return false; } }
   function markPracticeDone() { try { localStorage.setItem(PRACTICE_KEY, "yes"); } catch (e) {  } }
   $("room-furniture").addEventListener("click", (e) => {
+    if (e.target.closest('[data-furn="desk"]')) { SND.play("tap"); openCerts(); return; }
     if (!e.target.closest('[data-furn="closet"]')) return;
     SND.play("tap");
     $("room-bubble").textContent = say(partner(), "closet", ROOM_LINES.closet);
   });
+
+  function openCerts() {
+    const st = loadStats(), list = $("cert-list"), certs = st.certs || [];
+    list.innerHTML = "";
+    certs.forEach((c) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "cert-thumb";
+      b.appendChild(H1B_CERT.render({ rank: c.rank, name: playerName(), date: c.date }));
+      b.setAttribute("aria-label", `${c.rank}の賞状を大きく見る`);
+      b.addEventListener("click", () => showCertBig(c));
+      list.appendChild(b);
+    });
+    $("cert-empty").hidden = certs.length > 0;
+    $("cert-overlay").hidden = false;
+    if (st.certNew) { st.certNew = false; saveStats(st); renderRoom(); }
+  }
+  function showCertBig(c) {
+    const big = $("cert-big"); big.innerHTML = "";
+    big.appendChild(H1B_CERT.render({ rank: c.rank, name: playerName(), date: c.date }));
+    big.classList.toggle("rot", innerHeight > innerWidth);
+    big.hidden = false;
+  }
+  $("cert-big").addEventListener("click", () => { $("cert-big").hidden = true; });
+  $("cert-close").addEventListener("click", () => { $("cert-overlay").hidden = true; });
 
   function partnerCard(f) {
     const b = document.createElement("button");
@@ -964,6 +1019,15 @@
   function renderOppPick() {
     const box = $("opp-pick"), st = loadStats(), cur = $("cpu-level").value; box.innerHTML = "";
     let label = "";
+    if (testReady(st)) {
+      const t = teacherFor(st), b = document.createElement("button"); b.type = "button"; b.className = "opp-pick-btn teacher";
+      const av = document.createElement("span"); av.className = "avatar"; renderAvatar(av, t); b.appendChild(av);
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(cur === "teacher")); b.setAttribute("aria-label", `先生（${t.levelLabel}）`);
+      b.classList.toggle("on", cur === "teacher");
+      b.addEventListener("click", () => { $("cpu-level").value = "teacher"; SND.play("select"); renderClassOpp(); });
+      if (cur === "teacher") label = `📝 ${t.levelLabel}<small>先生に勝つと${nextGrade(st).name}に進級</small>`;
+      box.appendChild(b);
+    }
     C.OPPONENTS.forEach((o) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "opp-pick-btn";
       const open = isUnlocked(o, st), won = (st.byOpp[o.id] || {}).win > 0;
@@ -976,8 +1040,8 @@
         b.addEventListener("click", () => { $("cpu-level").value = o.id; SND.play("select"); renderClassOpp(); });
         if (o.id === cur) label = `${o.name}（${o.levelLabel}）${won ? "<small>勝ったことがある相手（金のふち）</small>" : ""}`;
       } else {
-        b.classList.add("locked"); b.textContent = "🔒"; b.setAttribute("aria-label", `まだ出会っていない相手（${o.unlock.text}）`);
-        b.addEventListener("click", () => { const now = o.unlock.streak ? ((st.byOpp[o.unlock.opponent] || {}).streak || 0) : 0; $("opp-pick-label").textContent = `🔒 ？？？：${o.unlock.text}${o.unlock.streak && now ? `（いま${now}連勝）` : ""}`; });
+        b.classList.add("locked"); b.textContent = "🔒"; b.setAttribute("aria-label", `まだ出会っていない相手（${unlockText(o)}）`);
+        b.addEventListener("click", () => { $("opp-pick-label").textContent = `🔒 ？？？：${unlockText(o)}`; });
       }
       box.appendChild(b);
     });
@@ -987,11 +1051,12 @@
   function renderOpponentOptions() {
     const sel = $("cpu-level"); const prev = sel.value; const st = loadStats();
     sel.innerHTML = "";
+    if (testReady(st)) { const opt = document.createElement("option"); opt.value = "teacher"; opt.textContent = `📝 先生（${teacherFor(st).levelLabel}）`; sel.appendChild(opt); }
     C.OPPONENTS.forEach((o) => {
       const opt = document.createElement("option");
       opt.value = o.id;
       if (isUnlocked(o, st)) { const won = (st.byOpp[o.id] || {}).win > 0; opt.textContent = `${won ? "✅ " : ""}${o.name}（${o.levelLabel}）`; }
-      else { opt.textContent = `🔒 ？？？（${o.unlock.text}）`; opt.disabled = true; }
+      else { opt.textContent = `🔒 ？？？（${unlockText(o)}）`; opt.disabled = true; }
       sel.appendChild(opt);
     });
     const firstNew = C.OPPONENTS.find((o) => isUnlocked(o, st) && !((st.byOpp[o.id] || {}).win > 0));
@@ -1081,6 +1146,15 @@
     const close = () => { el.classList.add("hide"); setTimeout(() => el.remove(), 600); };
     const t = setTimeout(close, 1800);
     el.addEventListener("click", () => { clearTimeout(t); close(); });
+  })();
+
+  (() => {
+    const st = loadStats();
+    if (typeof st.grade === "number") return;
+    st.grade = gradeOf(st); st.keepUnlocked = st.keepUnlocked || {};
+    C.OPPONENTS.forEach((o) => { if (o.unlock && oldUnlocked(o, st)) st.keepUnlocked[o.id] = true; });
+    saveStats(st);
+    renderOpponentOptions();
   })();
 
   $("coach-next").addEventListener("click", coachNext);

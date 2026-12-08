@@ -6,7 +6,7 @@
   <title>1H1B ルミナリア学園</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -310,6 +310,15 @@
       </div>
     </section>
 
+    <div class="overlay" id="cert-overlay" hidden>
+      <div class="result-card cert-card" role="dialog" aria-label="もらった賞状">
+        <p class="fa-title">🎓 もらった賞状</p>
+        <div class="cert-list" id="cert-list"></div>
+        <p class="note" id="cert-empty">進級テストで先生に勝つと、賞状が届くよ</p>
+        <button class="btn" id="cert-close" type="button">とじる</button>
+      </div>
+    </div>
+    <div class="cert-big" id="cert-big" hidden aria-label="賞状（タップでとじる）"></div>
     <div class="overlay" id="fairy-arrive" hidden>
       <div class="result-card fa-card" role="dialog" aria-label="新しい妖精">
         <p class="fa-title" id="fa-title">✦ 新しい妖精 ✦</p>
@@ -356,6 +365,7 @@
 
   <script src="game.js"></script>
   <script src="characters.js"></script>
+  <script src="certificate.js"></script>
   <script src="sound.js"></script>
   <script src="bgm.js"></script>
   <script src="main.js"></script>
