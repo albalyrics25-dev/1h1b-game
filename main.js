@@ -671,7 +671,7 @@
     $("timer").textContent = "⏱ --"; $("timer").classList.remove("danger");
     const oppView = { win: "lose", lose: "win", draw: "draw" }[outcome];
     const lowGrade = outcome === "win" && !S.opp.test && (C.OPP_GRADE[S.opp.id] || 0) < gradeOf(st);
-    const rankMsg = promoted ? `\n🎓 「${promoted.name}」に進級しました！ 寮の部屋の机に賞状が届いたよ` :
+    const rankMsg = promoted ? `\n🎓 「${promoted.name}」に進級しました！ 寮の部屋の机に賞状が届いたよ${st.grade === 1 ? "\n🪶 お祝いに、羽根ペンももらった！" : ""}` :
       S.opp.test ? "\n📝 進級テストは、何度でも挑戦できるよ" :
       (testReady(st) && outcome === "win" ? `\n📝 点がたまった！ 先生の進級テストを受けられるよ（学校へ行く → 先生）` : "") + (lowGrade ? "\n（下の学年の相手なので、点は入らないよ）" : "");
     if (promoted && !newly.length) setTimeout(() => SND.play("correct"), 1300);
@@ -790,6 +790,10 @@
       if (f.skewY) { img.style.transformOrigin = "left top"; img.style.transform = `skewY(${f.skewY}deg)`; }
       box.appendChild(img);
     });
+    if (gradeOf() >= 1) {
+      const pen = document.createElement("img"); pen.className = "furn desk-pen"; pen.src = "assets/desk_pen.webp"; pen.alt = "羽根ペン"; pen.draggable = false;
+      Object.assign(pen.style, { left: "62%", top: "33.6%", width: "12%", zIndex: 3 }); pen.dataset.furn = "desk"; box.appendChild(pen);
+    }
     if (loadStats().certNew) {
       const sc = document.createElement("img"); sc.className = "furn tappable cert-scroll"; sc.src = "assets/cert_scroll.webp"; sc.alt = "届いた賞状"; sc.draggable = false;
       Object.assign(sc.style, { left: "35%", top: "31%", width: "26%", zIndex: 3 }); sc.dataset.furn = "desk"; box.appendChild(sc);
