@@ -308,9 +308,9 @@
 
   const RANKS = [
     { min: 0, name: "新入生", frame: "bronze", badge: "" },
-    { min: 3, name: "1年生", frame: "bronze", badge: "🔰" },
-    { min: 8, name: "2年生", frame: "silver", badge: "⭐" },
-    { min: 15, name: "3年生", frame: "gold", badge: "🌟" },
+    { min: 3, name: "初級生", frame: "bronze", badge: "🔰" },
+    { min: 8, name: "中級生", frame: "silver", badge: "⭐" },
+    { min: 15, name: "上級生", frame: "gold", badge: "🌟" },
     { min: 25, name: "優等生", frame: "platinum", badge: "🏅" },
     { min: 40, name: "首席", frame: "rainbow", badge: "👑" }
   ];
