@@ -1,0 +1,16 @@
+{
+  "name": "1H1B ルミナリア学園",
+  "short_name": "1H1B",
+  "description": "相手の秘密の数字を当てる、数当て推理ゲーム",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f3a2c",
+  "theme_color": "#1f3a2c",
+  "icons": [
+    { "src": "assets/app_icon_192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/app_icon_512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

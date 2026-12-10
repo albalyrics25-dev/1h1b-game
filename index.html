@@ -8,6 +8,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1f3a2c">
+  <link rel="apple-touch-icon" href="assets/app_icon_180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/app_icon_192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="1H1B">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
   <div class="splash" id="splash" role="img" aria-label="1H1B ルミナリア学園 登校中">
@@ -37,6 +45,7 @@
       </div>
       <div class="row">
         <button class="btn ghost small" data-go="about">ℹ このゲームについて</button>
+        <button class="btn ghost small" id="install-btn" type="button" hidden>📲 ホーム画面に置く</button>
         <a class="btn ghost small feedback-link" href="#" target="_blank" rel="noopener" hidden>💌 感想を送る</a>
       </div>
       <p class="note">体験版 v0.1</p>
@@ -319,6 +328,14 @@
       </div>
     </div>
     <div class="cert-big" id="cert-big" hidden aria-label="賞状（タップでとじる）"></div>
+    <div class="overlay" id="install-help" hidden>
+      <div class="result-card" role="dialog" aria-label="ホーム画面に置く方法">
+        <p class="fa-title">📲 ホーム画面に置く</p>
+        <p id="install-text"></p>
+        <p class="note">ホーム画面のアイコンから開くと、アプリのように画面いっぱいで遊べます。成績はこれまでどおり、この端末に保存されます。</p>
+        <button class="btn" id="install-close" type="button">とじる</button>
+      </div>
+    </div>
     <div class="overlay" id="fairy-arrive" hidden>
       <div class="result-card fa-card" role="dialog" aria-label="新しい妖精">
         <p class="fa-title" id="fa-title">✦ 新しい妖精 ✦</p>

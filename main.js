@@ -1161,6 +1161,24 @@
     renderOpponentOptions();
   })();
 
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {  });
+  (() => {
+    const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+    if (standalone) return;
+    let deferred = null;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("install-btn").hidden = false; });
+    if (ios) $("install-btn").hidden = false;
+    $("install-btn").addEventListener("click", () => {
+      if (deferred) { deferred.prompt(); deferred.userChoice.finally(() => { deferred = null; $("install-btn").hidden = true; }); return; }
+      $("install-text").textContent = ios
+        ? "Safari の下にある「共有」ボタン（□に↑）を押して、「ホーム画面に追加」を選んでください。"
+        : "ブラウザのメニュー（︙）から「ホーム画面に追加」または「アプリをインストール」を選んでください。";
+      $("install-help").hidden = false;
+    });
+    $("install-close").addEventListener("click", () => { $("install-help").hidden = true; });
+  })();
+
   $("coach-next").addEventListener("click", coachNext);
   $("coach-skip").addEventListener("click", coachFinish);
   window.__h1b = { state: () => S };
