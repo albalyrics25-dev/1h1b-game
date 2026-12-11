@@ -87,7 +87,7 @@
         </div>
         <div class="row room-row locked-row">
           <button class="btn ghost small" type="button" disabled>👗<br>着せ替え<br><small>🔒準備中</small></button>
-          <button class="btn ghost small" type="button" disabled>🛋<br>模様替え<br><small>🔒準備中</small></button>
+          <button class="btn small" type="button" data-go="shop">🛍<br>ショップ</button>
           <button class="btn small" type="button" data-go="collection">📖<br>コレクション</button>
         </div>
         <div class="row room-row">
@@ -195,6 +195,25 @@
       <button class="btn" data-go="title">もどる</button>
     </section>
 
+    <section class="screen" id="screen-shop" hidden>
+      <h2>🛍 学園ショップ</h2>
+      <div class="shop-top"><span class="shop-coin" id="shop-coin">🪙 0</span><span class="shop-hint">コインは進級するともらえるよ</span></div>
+      <div class="shop-tabs" role="tablist">
+        <button class="shop-tab on" type="button" data-tab="small">小物</button>
+        <button class="shop-tab" type="button" data-tab="plush">ぬいぐるみ</button>
+        <button class="shop-tab" type="button" data-tab="room">模様替え</button>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+      <p class="shop-msg" id="shop-msg" aria-live="polite"></p>
+      <div class="confirm" id="shop-confirm" hidden>
+        <p id="shop-confirm-text"></p>
+        <div class="row">
+          <button class="btn small" id="shop-no" type="button">やめる</button>
+          <button class="btn small primary" id="shop-yes" type="button">買う</button>
+        </div>
+      </div>
+      <button class="btn" data-go="room">寮の部屋へ</button>
+    </section>
     <section class="screen" id="screen-stats" hidden>
       <h2>成績</h2>
       <div class="stats" id="stats-body"></div>

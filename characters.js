@@ -384,7 +384,26 @@
     { at: 10, id: "frame", text: "顔の枠が、紫と金の特別な枠になった！" }
   ];
 
-  const api = { OPP_GRADE, TEACHER, KANON_REWARDS, FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
+  const COINS_PER_GRADE = 100;
+  const SHOP_ITEMS = [
+    { id: "ink", name: "インク瓶", price: 100, cat: "small", x: 57.2, b: 40.2, w: 4 },
+    { id: "letter", name: "手紙", price: 100, cat: "small", x: 14, b: 54, w: 5.5 },
+    { id: "teacup", name: "ティーカップ", price: 100, cat: "small", x: 40.4, b: 40.2, w: 4.5 },
+    { id: "candle", name: "ろうそく", price: 100, cat: "small", x: 50.2, b: 40.2, w: 3.5 },
+    { id: "lamp", name: "ランプ", price: 150, cat: "small", x: 28.6, b: 40.4, w: 5 },
+    { id: "hourglass", name: "砂時計", price: 150, cat: "small", x: 54, b: 40.2, w: 3 },
+    { id: "books", name: "本", price: 150, cat: "small", x: 33.8, b: 40.2, w: 6.5 },
+    { id: "rose", name: "バラの花瓶", price: 200, cat: "small", x: 45, b: 40.2, w: 5 },
+    { id: "watch", name: "懐中時計", price: 200, cat: "small", x: 61.3, b: 40.2, w: 3 },
+    { id: "bear", name: "くまのぬいぐるみ", price: 300, cat: "plush", x: 2, b: 64, w: 9 },
+    { id: "cat", name: "ねこのぬいぐるみ", price: 300, cat: "plush", x: 10.5, b: 63, w: 8 },
+    { id: "owl", name: "ふくろうのぬいぐるみ", price: 300, cat: "plush", x: 6, b: 54.5, w: 7 },
+    { id: "snowglobe", name: "スノードーム", price: 300, cat: "small", x: 90.6, b: 23.4, w: 5.5 },
+    { id: "armillary", name: "天球儀", price: 300, cat: "small", x: 75, b: 23.4, w: 6.5 }
+  ].map((o) => Object.assign({ image: "assets/item_" + o.id + ".webp" }, o));
+  const SHOP_SETS = [{ id: "pink_room", name: "ピンクの部屋セット", price: 1200, image: "assets/room_pink_preview.webp", note: "ベッド・クローゼット・カーテン・机・じゅうたん…部屋がまるごとピンクに！", ready: false }];
+
+  const api = { OPP_GRADE, COINS_PER_GRADE, SHOP_ITEMS, SHOP_SETS, TEACHER, KANON_REWARDS, FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.H1B_CHARS = api;
 })(typeof window !== "undefined" ? window : this);

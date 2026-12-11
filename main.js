@@ -216,6 +216,7 @@
     if (name === "partner") renderPartner();
     if (name === "avatar") renderAvatarChoice();
     if (name === "collection") renderCollection();
+    if (name === "shop") { shopTab = shopTab || "small"; renderShop(); }
     if (name === "name") { $("name-input").value = playerName(); $("name-msg").textContent = ""; }
     if (name === "howto") renderHowto(0);
     if (name === "battle-setup") { $("chest-remind").hidden = !chestWaiting(); renderOpponentOptions(); secretInput = []; cursor.secret = 0; renderSlots("secret-slots", secretInput); $("setup-msg").textContent = ""; renderKeypadUsed("secret", secretInput); }
@@ -659,6 +660,7 @@
       st.grade = gradeOf(st) + 1; promoted = C.RANKS[st.grade];
       st.certs = (st.certs || []).concat([{ rank: promoted.name, date: new Date().toISOString().slice(0, 10) }]);
       st.certNew = true;
+      st.coins = (st.coins || 0) + C.COINS_PER_GRADE;
     }
     const bondReward = C.BOND_REWARDS.find((r) => r.at > bondBefore && r.at <= (st.bond[pf.id] || 0)) || null;
     saveStats(st);
@@ -671,7 +673,7 @@
     $("timer").textContent = "⏱ --"; $("timer").classList.remove("danger");
     const oppView = { win: "lose", lose: "win", draw: "draw" }[outcome];
     const lowGrade = outcome === "win" && !S.opp.test && (C.OPP_GRADE[S.opp.id] || 0) < gradeOf(st);
-    const rankMsg = promoted ? `\n🎓 「${promoted.name}」に進級しました！ 寮の部屋の机に賞状が届いたよ${st.grade === 1 ? "\n🪶 お祝いに、羽根ペンももらった！" : ""}` :
+    const rankMsg = promoted ? `\n🎓 「${promoted.name}」に進級しました！ 寮の部屋の机に賞状が届いたよ\n🪙 ${C.COINS_PER_GRADE}コインもらった！（ショップで使えるよ）${st.grade === 1 ? "\n🪶 お祝いに、羽根ペンももらった！" : ""}` :
       S.opp.test ? "\n📝 進級テストは、何度でも挑戦できるよ" :
       (testReady(st) && outcome === "win" ? `\n📝 点がたまった！ 先生の進級テストを受けられるよ（学校へ行く → 先生）` : "") + (lowGrade ? "\n（下の学年の相手なので、点は入らないよ）" : "");
     if (promoted && !newly.length) setTimeout(() => SND.play("correct"), 1300);
@@ -794,6 +796,11 @@
       const pen = document.createElement("img"); pen.className = "furn desk-pen"; pen.src = "assets/desk_pen.webp"; pen.alt = "羽根ペン"; pen.draggable = false;
       Object.assign(pen.style, { left: "62%", top: "33.6%", width: "12%", zIndex: 3 }); pen.dataset.furn = "desk"; box.appendChild(pen);
     }
+    const owned = loadStats().items || {};
+    C.SHOP_ITEMS.filter((it) => owned[it.id]).forEach((it) => {
+      const im = document.createElement("img"); im.className = "furn shop-item"; im.src = it.image; im.alt = it.name; im.draggable = false;
+      Object.assign(im.style, { left: it.x + "%", top: "auto", bottom: (100 - it.b) + "%", width: it.w + "%", zIndex: 4 }); box.appendChild(im);
+    });
     if (loadStats().certNew) {
       const sc = document.createElement("img"); sc.className = "furn tappable cert-scroll"; sc.src = "assets/cert_scroll.webp"; sc.alt = "届いた賞状"; sc.draggable = false;
       Object.assign(sc.style, { left: "35%", top: "31%", width: "26%", zIndex: 3 }); sc.dataset.furn = "desk"; box.appendChild(sc);
@@ -934,6 +941,53 @@
     SND.play("tap");
     $("room-bubble").textContent = say(partner(), "closet", ROOM_LINES.closet);
   });
+
+  let shopTab = "small", shopPick = null;
+  function renderShop() {
+    const st = loadStats(), coins = st.coins || 0, owned = st.items || {};
+    $("shop-coin").textContent = `🪙 ${coins.toLocaleString()}`;
+    document.querySelectorAll(".shop-tab").forEach((b) => { const on = b.dataset.tab === shopTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+    const grid = $("shop-grid"); grid.innerHTML = ""; grid.classList.toggle("sets", shopTab === "room");
+    const list = shopTab === "room" ? C.SHOP_SETS : C.SHOP_ITEMS.filter((it) => it.cat === shopTab);
+    list.forEach((it) => {
+      const card = document.createElement("div"); card.className = "shop-card" + (owned[it.id] ? " own" : "") + (shopTab === "room" ? " set" : "");
+      const pic = document.createElement("div"); pic.className = "shop-pic";
+      const img = document.createElement("img"); img.src = it.image; img.alt = ""; img.draggable = false; pic.appendChild(img); card.appendChild(pic);
+      const body = document.createElement("div"); body.className = "shop-body";
+      const nm = document.createElement("p"); nm.className = "shop-name"; nm.textContent = (shopTab === "room" ? "🌸 " : "") + it.name; body.appendChild(nm);
+      if (it.note) { const n = document.createElement("p"); n.className = "shop-note"; n.textContent = it.note; body.appendChild(n); }
+      if (owned[it.id]) { const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = "✓ 持っている"; body.appendChild(o); }
+      else {
+        const b = document.createElement("button"); b.type = "button"; b.className = "shop-buy" + (coins >= it.price && it.ready !== false ? "" : " ng");
+        b.textContent = it.ready === false ? `🪙 ${it.price.toLocaleString()}（準備中）` : `🪙 ${it.price.toLocaleString()}`;
+        b.addEventListener("click", () => askBuy(it));
+        body.appendChild(b);
+      }
+      card.appendChild(body); grid.appendChild(card);
+    });
+    $("shop-confirm").hidden = true;
+  }
+  function askBuy(it) {
+    const coins = loadStats().coins || 0;
+    SND.play("tap");
+    if (it.ready === false) { $("shop-msg").textContent = "このセットは、もうすぐ買えるようになるよ。お楽しみに！"; return; }
+    if (coins < it.price) { $("shop-msg").textContent = `コインがあと${(it.price - coins).toLocaleString()}足りないよ。進級するともらえるよ`; return; }
+    shopPick = it;
+    $("shop-confirm-text").textContent = `「${it.name}」を🪙${it.price.toLocaleString()}で買いますか？（買った物は寮の部屋に飾られます）`;
+    $("shop-confirm").hidden = false; $("shop-msg").textContent = "";
+  }
+  $("shop-no").addEventListener("click", () => { shopPick = null; $("shop-confirm").hidden = true; });
+  $("shop-yes").addEventListener("click", () => {
+    const it = shopPick; if (!it) return;
+    const st = loadStats();
+    if ((st.coins || 0) < it.price) return;
+    st.coins -= it.price; st.items = st.items || {}; st.items[it.id] = new Date().toISOString().slice(0, 10);
+    saveStats(st); shopPick = null;
+    SND.play("correct");
+    renderShop();
+    $("shop-msg").textContent = `「${it.name}」を買ったよ！寮の部屋に飾ったよ`;
+  });
+  document.querySelectorAll(".shop-tab").forEach((b) => b.addEventListener("click", () => { shopTab = b.dataset.tab; SND.play("select"); $("shop-msg").textContent = ""; renderShop(); }));
 
   function openCerts() {
     const st = loadStats(), list = $("cert-list"), certs = st.certs || [];
@@ -1154,6 +1208,13 @@
 
   (() => {
     const st = loadStats();
+    if (st.coinInit) return;
+    st.coinInit = true; st.coins = (st.coins || 0) + gradeOf(st) * C.COINS_PER_GRADE;
+    saveStats(st);
+  })();
+
+  (() => {
+    const st = loadStats();
     if (typeof st.grade === "number") return;
     st.grade = gradeOf(st); st.keepUnlocked = st.keepUnlocked || {};
     C.OPPONENTS.forEach((o) => { if (o.unlock && oldUnlocked(o, st)) st.keepUnlocked[o.id] = true; });
@@ -1166,14 +1227,20 @@
     const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
     if (standalone) return;
     let deferred = null;
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("install-btn").hidden = false; });
-    if (ios) $("install-btn").hidden = false;
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const inApp = /Line\/|FBAN|FBAV|Instagram|Twitter|Discord|; wv\)|MicroMessenger|KAKAOTALK/i.test(ua);
+    $("install-btn").hidden = false;
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; });
+    window.addEventListener("appinstalled", () => { $("install-btn").hidden = true; });
     $("install-btn").addEventListener("click", () => {
-      if (deferred) { deferred.prompt(); deferred.userChoice.finally(() => { deferred = null; $("install-btn").hidden = true; }); return; }
-      $("install-text").textContent = ios
-        ? "Safari の下にある「共有」ボタン（□に↑）を押して、「ホーム画面に追加」を選んでください。"
-        : "ブラウザのメニュー（︙）から「ホーム画面に追加」または「アプリをインストール」を選んでください。";
+      if (deferred) { deferred.prompt(); deferred.userChoice.finally(() => { deferred = null; }); return; }
+      $("install-text").textContent = inApp
+        ? (ios ? "いまはアプリ（LINEなど）の中でゲームが開いています。右上か右下のメニューから「Safariで開く」（または「ブラウザで開く」）を選んで、Safari で開き直してから、もう一度このボタンを押してください。"
+               : "いまはアプリ（LINEなど）の中でゲームが開いています。右上のメニュー（︙）から「Chromeで開く」（または「ブラウザで開く」）を選んで、Chrome で開き直してから、もう一度このボタンを押してください。")
+        : ios
+          ? "画面の下（または上）にある「共有」ボタン（□に↑の形）を押して、出てきた一覧を下にずらし、「ホーム画面に追加」を選んでください。1H1B の黒板のマークがホーム画面にできます。"
+          : "右上のメニュー（︙）を押して、「ホーム画面に追加」または「アプリをインストール」を選んでください。1H1B の黒板のマークがホーム画面にできます。";
       $("install-help").hidden = false;
     });
     $("install-close").addEventListener("click", () => { $("install-help").hidden = true; });

@@ -787,3 +787,26 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 @keyframes certGlow { 50% { filter: drop-shadow(0 0 14px rgba(255, 230, 150, 1)); } }
 .opp-pick-btn.teacher .avatar { box-shadow: 0 0 0 2px #f6d36b, 0 0 10px rgba(246, 211, 107, 0.9); }
 #cert-overlay { z-index: 40; }
+.shop-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.shop-coin { background: #fff4d6; color: #7a4a10; border: 2px solid #f6d36b; border-radius: 20px; padding: 3px 14px; font-weight: 600; font-size: 18px; white-space: nowrap; }
+.shop-hint { font-size: 12px; color: var(--chalk-dim, #c9d7c0); text-align: right; }
+.shop-tabs { display: flex; gap: 6px; }
+.shop-tab { flex: 1; font: inherit; font-size: 14px; padding: 6px 0; border: 2px solid #c9d7c0; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.shop-tab.on { background: #f6d36b; color: #3b2614; border-color: #f6d36b; font-weight: 600; }
+.shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.shop-grid.sets { grid-template-columns: 1fr; }
+.shop-card { background: #fffaf0; border-radius: 12px; padding: 6px 4px 8px; text-align: center; color: #3b2614; box-shadow: 0 2px 4px rgba(0,0,0,0.3); display: flex; flex-direction: column; align-items: center; }
+.shop-card.own { outline: 2px solid #f6d36b; }
+.shop-pic { height: 72px; display: flex; align-items: center; justify-content: center; }
+.shop-pic img { max-height: 70px; max-width: 90%; }
+.shop-name { font-size: 12px; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.shop-buy { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 8px; padding: 3px 10px; background: #2f6b4c; color: #fff; cursor: pointer; }
+.shop-buy.ng { background: #b9b2a0; }
+.shop-owned { font-size: 12px; color: #2f8a5a; font-weight: 600; margin: 6px 0 0; }
+.shop-card.set { flex-direction: row; gap: 8px; text-align: left; background: linear-gradient(135deg, #ffe3ee, #fff6e0); color: #5a2a3a; padding: 8px; }
+.shop-card.set .shop-pic { height: auto; flex: 0 0 46%; }
+.shop-card.set .shop-pic img { max-height: none; max-width: 100%; border-radius: 8px; }
+.shop-card.set .shop-name { font-size: 14px; font-weight: 600; white-space: normal; }
+.shop-note { font-size: 12px; margin: 2px 0 6px; }
+.shop-msg { min-height: 1.4em; text-align: center; font-size: 14px; color: #ffe9a8; }
+.room-view .shop-item { filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3)); pointer-events: none; }
