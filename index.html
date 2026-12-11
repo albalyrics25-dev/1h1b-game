@@ -16,6 +16,23 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="1H1B">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>
+    // 動かないところがあったら、画面の下に出す（社長に写真を撮ってもらい、リアが直すため。2026-12-11）
+    (function () {
+      var shown = 0;
+      function show(msg) {
+        if (shown++ > 4) return;
+        var add = function () {
+          var box = document.getElementById("err-box");
+          if (!box) { box = document.createElement("div"); box.id = "err-box"; box.className = "err-box"; box.innerHTML = "<b>うまく動かないところがありました。この画面を写真に撮ってリアに送ってね</b>"; box.addEventListener("click", function () { box.remove(); }); document.body.appendChild(box); }
+          var p = document.createElement("div"); p.textContent = msg; box.appendChild(p);
+        };
+        if (document.body) add(); else document.addEventListener("DOMContentLoaded", add);
+      }
+      window.addEventListener("error", function (e) { show((e.message || "エラー") + " ／ " + String(e.filename || "").split("/").pop() + ":" + (e.lineno || "") + " ／ " + (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) ? "アプリ" : "ブラウザ")); });
+      window.addEventListener("unhandledrejection", function (e) { var r = e.reason; if (r && (r.name === "NotAllowedError" || r.name === "AbortError")) return; show("（待ち）" + (r && r.message ? r.message : String(r))); });
+    })();
+  </script>
 </head>
 <body>
   <div class="splash" id="splash" role="img" aria-label="1H1B ルミナリア学園 登校中">
