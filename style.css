@@ -797,7 +797,7 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 .shop-coin { background: #fff4d6; color: #7a4a10; border: 2px solid #f6d36b; border-radius: 20px; padding: 3px 14px; font-weight: 600; font-size: 18px; white-space: nowrap; }
 .shop-hint { font-size: 12px; color: var(--chalk-dim, #c9d7c0); text-align: right; }
 .shop-tabs { display: flex; gap: 6px; }
-.shop-tab { flex: 1; font: inherit; font-size: 14px; padding: 6px 0; border: 2px solid #c9d7c0; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.shop-tab { flex: 1; min-width: 0; font: inherit; font-size: 12px; letter-spacing: 0; white-space: nowrap; padding: 6px 0; border: 2px solid #c9d7c0; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
 .shop-tab.on { background: #f6d36b; color: #3b2614; border-color: #f6d36b; font-weight: 600; }
 .shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .shop-grid.sets { grid-template-columns: 1fr; }

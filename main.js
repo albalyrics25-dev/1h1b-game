@@ -797,8 +797,7 @@
       Object.assign(pen.style, { left: "62%", top: "33.6%", width: "12%", zIndex: 3 }); pen.dataset.furn = "desk"; box.appendChild(pen);
     }
     const stR = loadStats(), owned = stR.items || {};
-    const vase = shownVase(stR);
-    C.SHOP_ITEMS.filter((it) => owned[it.id] && (it.cat !== "flower" || it.id === vase)).forEach((it) => {
+    C.SHOP_ITEMS.filter((it) => owned[it.id] && (!it.slot || it.id === shownIn(stR, it.slot))).forEach((it) => {
       const im = document.createElement("img"); im.className = "furn shop-item"; im.src = it.image; im.alt = it.name; im.draggable = false;
       Object.assign(im.style, { left: it.x + "%", top: "auto", bottom: (100 - it.b) + "%", width: it.w + "%", zIndex: 4 }); box.appendChild(im);
     });
@@ -944,12 +943,13 @@
   });
 
   let shopTab = "small", shopPick = null;
-  function shownVase(st) {
-    const owned = st.items || {};
-    if (st.vase && owned[st.vase]) return st.vase;
-    const fl = C.SHOP_ITEMS.filter((it) => it.cat === "flower" && owned[it.id]);
-    return fl.length ? fl[fl.length - 1].id : null;
+  function shownIn(st, slot) {
+    const owned = st.items || {}, pick = (st.deco || {})[slot] || (slot === "vase" ? st.vase : null);
+    if (pick && owned[pick]) return pick;
+    const list = C.SHOP_ITEMS.filter((it) => it.slot === slot && owned[it.id]);
+    return list.length ? list[list.length - 1].id : null;
   }
+  function setShown(st, slot, id) { st.deco = st.deco || {}; st.deco[slot] = id; if (slot === "vase") st.vase = id; }
   function renderShop() {
     const st = loadStats(), coins = st.coins || 0, owned = st.items || {};
     $("shop-coin").textContent = `🪙 ${coins.toLocaleString()}`;
@@ -963,11 +963,11 @@
       const body = document.createElement("div"); body.className = "shop-body";
       const nm = document.createElement("p"); nm.className = "shop-name"; nm.textContent = (shopTab === "room" ? "🌸 " : "") + it.name; body.appendChild(nm);
       if (it.note) { const n = document.createElement("p"); n.className = "shop-note"; n.textContent = it.note; body.appendChild(n); }
-      if (owned[it.id] && it.cat === "flower") {
-        if (shownVase(st) === it.id) { const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = "🌷 飾っている"; body.appendChild(o); }
+      if (owned[it.id] && it.slot) {
+        if (shownIn(st, it.slot) === it.id) { const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = (it.slot === "plant" ? "🌿" : "🌷") + " 飾っている"; body.appendChild(o); }
         else {
           const b = document.createElement("button"); b.type = "button"; b.className = "shop-buy deco"; b.textContent = "飾る";
-          b.addEventListener("click", () => { const s2 = loadStats(); s2.vase = it.id; saveStats(s2); SND.play("select"); renderShop(); $("shop-msg").textContent = `机に「${it.name}」を飾ったよ`; });
+          b.addEventListener("click", () => { const s2 = loadStats(); setShown(s2, it.slot, it.id); saveStats(s2); SND.play("select"); renderShop(); $("shop-msg").textContent = `「${it.name}」を飾ったよ`; });
           body.appendChild(b);
         }
       } else if (owned[it.id]) { const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = "✓ 持っている"; body.appendChild(o); }
@@ -996,7 +996,7 @@
     const st = loadStats();
     if ((st.coins || 0) < it.price) return;
     st.coins -= it.price; st.items = st.items || {}; st.items[it.id] = new Date().toISOString().slice(0, 10);
-    if (it.cat === "flower") st.vase = it.id;
+    if (it.slot) setShown(st, it.slot, it.id);
     saveStats(st); shopPick = null;
     SND.play("correct");
     renderShop();
