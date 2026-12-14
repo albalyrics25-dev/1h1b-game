@@ -788,7 +788,10 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 .cert-big.rot .cert { width: min(96vh, 140vw); transform: rotate(90deg); flex: none; }
 .cert-scroll { filter: drop-shadow(0 0 6px rgba(255, 215, 120, 0.95)); animation: certGlow 1.6s ease-in-out infinite; }
 @keyframes certGlow { 50% { filter: drop-shadow(0 0 14px rgba(255, 230, 150, 1)); } }
-.opp-pick-btn.teacher .avatar { box-shadow: 0 0 0 2px #f6d36b, 0 0 10px rgba(246, 211, 107, 0.9); }
+.opp-pick-btn.teacher { border-radius: 10px; border-color: #4a90e2; box-shadow: 0 0 10px 2px rgba(74, 144, 226, 0.85); }
+.opp-pick-btn.teacher .avatar { border-radius: 7px; box-shadow: none; }
+.opp-pick-btn.teacher.on { box-shadow: 0 0 0 3px #fff, 0 0 14px 4px rgba(74, 144, 226, 0.95); }
+.opp-pick-btn.teacher::after { content: "試験"; position: absolute; left: 0; right: 0; bottom: 0; text-align: center; background: rgba(47, 111, 192, 0.92); color: #fff; font-size: 9px; line-height: 1; padding: 2px 0; border-radius: 0 0 7px 7px; white-space: nowrap; font-weight: 600; pointer-events: none; }
 #cert-overlay { z-index: 40; }
 .shop-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .shop-coin { background: #fff4d6; color: #7a4a10; border: 2px solid #f6d36b; border-radius: 20px; padding: 3px 14px; font-weight: 600; font-size: 18px; white-space: nowrap; }
@@ -813,3 +816,4 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 .shop-note { font-size: 12px; margin: 2px 0 6px; }
 .shop-msg { min-height: 1.4em; text-align: center; font-size: 14px; color: #ffe9a8; }
 .room-view .shop-item { filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3)); pointer-events: none; }
+.shop-buy.deco { background: #c0577a; }

@@ -34,7 +34,11 @@
     .ol-steps li { margin: 2px 0; }
     .ol-info { font: 11px sans-serif; color: rgba(255,255,255,0.45); text-align: center; margin: 10px 0 0; word-break: break-all; }
     .ol-big { font-size: 40px; font-weight: 700; margin: 8px 0; }
-    #ol-play .histories { min-height: 180px; }
+    /* コールボタンまでスクロールしなくていいように（2026-12-12 テスターさん「1回ずつスクロールがめんどくさい」）
+       ・コールの記録は高さを決めて、中だけスクロール（新しい行が見えるように自動で下へ）
+       ・コールボタンは画面の下にいつも見える */
+    #ol-play .histories { height: 150px; min-height: 0; }
+    #ol-call { position: sticky; bottom: 8px; z-index: 6; box-shadow: 0 4px 14px rgba(0,0,0,0.55); }
   </style>
 </head>
 <body>

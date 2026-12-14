@@ -326,11 +326,11 @@
     appear: "進級テストを始めます。落ち着いていきましょう。",
     lines: { win: "今回は不合格です。また挑戦してください。", lose: "合格です。よく頑張りましたね。", draw: "引き分けですね。もう一度挑戦しましょう。" },
     tests: [
-      { level: "mid", levelLabel: "進級テスト・初級" },
-      { level: "rival", levelLabel: "進級テスト・中級" },
-      { level: "strong", levelLabel: "進級テスト・上級" },
-      { level: "hard", levelLabel: "進級テスト・優等" },
-      { level: "ultra", levelLabel: "進級テスト・特待" }
+      { level: "mid", levelLabel: "進級テスト・初級生" },
+      { level: "rival", levelLabel: "進級テスト・中級生" },
+      { level: "strong", levelLabel: "進級テスト・上級生" },
+      { level: "hard", levelLabel: "進級テスト・優等生" },
+      { level: "ultra", levelLabel: "進級テスト・特待生" }
     ]
   };
   const WIN_POINTS = { hinata: 1, soft: 1, mid: 2, souma: 2, rival: 2, strong: 3, souma_true: 3, soft_true: 3 };
@@ -393,7 +393,8 @@
     { id: "lamp", name: "ランプ", price: 150, cat: "small", x: 28.6, b: 40.4, w: 5 },
     { id: "hourglass", name: "砂時計", price: 150, cat: "small", x: 54, b: 40.2, w: 3 },
     { id: "books", name: "本", price: 150, cat: "small", x: 33.8, b: 40.2, w: 6.5 },
-    { id: "rose", name: "バラの花瓶", price: 200, cat: "small", x: 45, b: 40.2, w: 5 },
+    { id: "rose", name: "バラの花瓶", price: 200, cat: "flower", x: 45, b: 40.2, w: 5 },
+    { id: "suzuran", name: "すずらんの花瓶", price: 200, cat: "flower", x: 45.3, b: 40.2, w: 4.2 },
     { id: "watch", name: "懐中時計", price: 200, cat: "small", x: 61.3, b: 40.2, w: 3 },
     { id: "bear", name: "くまのぬいぐるみ", price: 300, cat: "plush", x: 2, b: 64, w: 9 },
     { id: "cat", name: "ねこのぬいぐるみ", price: 300, cat: "plush", x: 10.5, b: 63, w: 8 },
