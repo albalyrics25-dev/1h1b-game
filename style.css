@@ -817,3 +817,4 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 .shop-msg { min-height: 1.4em; text-align: center; font-size: 14px; color: #ffe9a8; }
 .room-view .shop-item { filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3)); pointer-events: none; }
 .shop-buy.deco { background: #c0577a; }
+.shop-card.set { grid-column: 1 / -1; }

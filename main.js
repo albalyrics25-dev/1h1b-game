@@ -799,7 +799,7 @@
     const stR = loadStats(), owned = stR.items || {};
     C.SHOP_ITEMS.filter((it) => owned[it.id] && (!it.slot || it.id === shownIn(stR, it.slot))).forEach((it) => {
       const im = document.createElement("img"); im.className = "furn shop-item"; im.src = it.image; im.alt = it.name; im.draggable = false;
-      Object.assign(im.style, { left: it.x + "%", top: "auto", bottom: (100 - it.b) + "%", width: it.w + "%", zIndex: 4 }); box.appendChild(im);
+      Object.assign(im.style, { left: it.x + "%", top: "auto", bottom: (100 - it.b) + "%", width: it.w + "%", zIndex: it.z || 4 }); box.appendChild(im);
     });
     if (loadStats().certNew) {
       const sc = document.createElement("img"); sc.className = "furn tappable cert-scroll"; sc.src = "assets/cert_scroll.webp"; sc.alt = "届いた賞状"; sc.draggable = false;
@@ -954,17 +954,17 @@
     const st = loadStats(), coins = st.coins || 0, owned = st.items || {};
     $("shop-coin").textContent = `🪙 ${coins.toLocaleString()}`;
     document.querySelectorAll(".shop-tab").forEach((b) => { const on = b.dataset.tab === shopTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
-    const grid = $("shop-grid"); grid.innerHTML = ""; grid.classList.toggle("sets", shopTab === "room");
-    const list = shopTab === "room" ? C.SHOP_SETS : C.SHOP_ITEMS.filter((it) => it.cat === shopTab);
+    const grid = $("shop-grid"); grid.innerHTML = "";
+    const list = shopTab === "room" ? C.SHOP_ITEMS.filter((it) => it.cat === "rug").concat(C.SHOP_SETS) : C.SHOP_ITEMS.filter((it) => it.cat === shopTab);
     list.forEach((it) => {
-      const card = document.createElement("div"); card.className = "shop-card" + (owned[it.id] ? " own" : "") + (shopTab === "room" ? " set" : "");
+      const card = document.createElement("div"); card.className = "shop-card" + (owned[it.id] ? " own" : "") + (C.SHOP_SETS.includes(it) ? " set" : "");
       const pic = document.createElement("div"); pic.className = "shop-pic";
       const img = document.createElement("img"); img.src = it.image; img.alt = ""; img.draggable = false; pic.appendChild(img); card.appendChild(pic);
       const body = document.createElement("div"); body.className = "shop-body";
-      const nm = document.createElement("p"); nm.className = "shop-name"; nm.textContent = (shopTab === "room" ? "🌸 " : "") + it.name; body.appendChild(nm);
+      const nm = document.createElement("p"); nm.className = "shop-name"; nm.textContent = (C.SHOP_SETS.includes(it) ? "🌸 " : "") + it.name; body.appendChild(nm);
       if (it.note) { const n = document.createElement("p"); n.className = "shop-note"; n.textContent = it.note; body.appendChild(n); }
       if (owned[it.id] && it.slot) {
-        if (shownIn(st, it.slot) === it.id) { const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = (it.slot === "plant" ? "🌿" : "🌷") + " 飾っている"; body.appendChild(o); }
+        if (shownIn(st, it.slot) === it.id) { const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = ({ plant: "🌿", rug: "✨" }[it.slot] || "🌷") + " 飾っている"; body.appendChild(o); }
         else {
           const b = document.createElement("button"); b.type = "button"; b.className = "shop-buy deco"; b.textContent = "飾る";
           b.addEventListener("click", () => { const s2 = loadStats(); setShown(s2, it.slot, it.id); saveStats(s2); SND.play("select"); renderShop(); $("shop-msg").textContent = `「${it.name}」を飾ったよ`; });
