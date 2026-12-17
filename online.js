@@ -16,7 +16,8 @@ function err(t) { $("ol-err").textContent = t || ""; }
 async function firebaseDb(config) {
   const [{ initializeApp }, A, D] = await Promise.all([import(FB + "firebase-app.js"), import(FB + "firebase-auth.js"), import(FB + "firebase-database.js")]);
   const app = initializeApp(config);
-  const cred = await A.signInAnonymously(A.getAuth(app));
+  const auth = A.getAuth(app); await auth.authStateReady();
+  const cred = auth.currentUser ? { user: auth.currentUser } : await A.signInAnonymously(auth);
   const db = D.getDatabase(app), r = (p) => D.ref(db, p);
   return {
     uid: cred.user.uid,
@@ -295,14 +296,31 @@ function render(d) {
   if (d.phase === "over") {
     stopTimer(); clearResume(); $("ol-away").hidden = true;
     if ($("ol-over").hidden) {
+      recordOnline(d);
       setTimeout(() => { if (d.outcome === "draw") SND.play("draw"); else if (SND.isEnabled()) BGM.jingle(d.outcome); }, 300);
       const f = myFairy();
       if (f.image) { $("ol-result-fairy").src = f.image; $("ol-result-fairy").alt = f.name; }
       $("ol-result-line").textContent = f.image ? pickLine(f, d.outcome) : "";
     }
     $("ol-result").textContent = { win: "🎉 勝ち！", lose: "負け…", draw: "引き分け" }[d.outcome];
+    hist("ol-over-me", d.myHist || []); hist("ol-over-op", d.oppHist || []); $("ol-over-op-title").textContent = `${opp(d)}のコール`;
     $("ol-result-detail").textContent = d.oppSecret ? `${opp(d)}の数字は ${d.oppSecret}（ラウンド ${Math.max(1, Math.ceil(d.moves.length / 2))}）` : "相手の数字を受け取っています…";
     show("ol-over");
   }
+}
+function recordOnline(d) {
+  const KEY = "lblia_1h1b_online_record_v1";
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY) || "{}") || {};
+    const id = `${info.code}|${d.moves.length}|${d.outcome}`;
+    if (r.last === id || !d.outcome) return;
+    r.last = id; r[d.outcome] = (r[d.outcome] || 0) + 1;
+    const mine = (d.myHist || []).filter((h) => h.result), solved = mine.some((h) => h.result.hit === 4);
+    if (solved) { r.solved = (r.solved || 0) + 1; r.moves = (r.moves || 0) + mine.length; r.best = r.best ? Math.min(r.best, mine.length) : mine.length; }
+    const nm = opp(d); r.byName = r.byName || {}; const b = r.byName[nm] || (r.byName[nm] = { win: 0, lose: 0, draw: 0 }); b[d.outcome]++;
+    const line = (h) => h.skip ? "時間切れ" : h.guess.join("") + (h.result ? ` ${h.result.hit}H${h.result.blow}B` : "");
+    r.recent = [{ t: Date.now(), k: "online", opp: nm, o: d.outcome, m: mine.length, s: solved, me: (d.myHist || []).map(line), op: (d.oppHist || []).map(line), ans: d.oppSecret || "" }].concat(r.recent || []).slice(0, 30);
+    localStorage.setItem(KEY, JSON.stringify(r));
+  } catch (e) {  }
 }
 window.__ol = { state: () => state };

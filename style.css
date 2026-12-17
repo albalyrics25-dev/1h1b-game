@@ -818,3 +818,9 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 .room-view .shop-item { filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3)); pointer-events: none; }
 .shop-buy.deco { background: #c0577a; }
 .shop-card.set { grid-column: 1 / -1; }
+
+.stats details.recent { padding-left: 1em; }
+.stats details.recent summary { cursor: pointer; }
+.recent-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 14px; line-height: 1.5; margin: 4px 0; }
+.recent-cols div { display: flex; flex-direction: column; background: rgba(255,255,255,0.06); border-radius: 6px; padding: 4px 8px; }
+.recent-ans { font-size: 14px; margin: 0; }

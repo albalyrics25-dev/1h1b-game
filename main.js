@@ -97,6 +97,7 @@
     return pts;
   }
   const DAILY_LIMIT = 10, DAY_START_HOUR = 4;
+  const ONLINE_KEY = "lblia_1h1b_online_record_v1";
   function today() { const d = new Date(Date.now() - DAY_START_HOUR * 3600 * 1000); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
   function dailyCount(st) { st = st || loadStats(); return st.daily && st.daily.day === today() ? st.daily.count : 0; }
 
@@ -645,6 +646,10 @@
     st.streak = outcome === "win" ? (st.streak || 0) + 1 : 0;
     const rec = st.byOpp[S.opp.id] || (st.byOpp[S.opp.id] = { win: 0, lose: 0, draw: 0 });
     rec[outcome]++;
+    const myMoves = S.pHist.filter((h) => !h.skip).length;
+    if (S.pSolved) { rec.solved = (rec.solved || 0) + 1; rec.moves = (rec.moves || 0) + myMoves; rec.best = rec.best ? Math.min(rec.best, myMoves) : myMoves; }
+    const line = (h) => h.skip ? "時間切れ" : h.guess.join("") + ` ${h.result.hit}H${h.result.blow}B`;
+    st.recent = [{ t: Date.now(), k: "cpu", opp: S.opp.name, o: outcome, m: myMoves, s: !!S.pSolved, me: S.pHist.map(line), op: S.cHist.map(line), ans: S.cSecret.join("") }].concat(st.recent || []).slice(0, 30);
     if (outcome === "win") rec.streak = (rec.streak || 0) + 1; else if (outcome === "lose") rec.streak = 0;
     rec.bestStreak = Math.max(rec.bestStreak || 0, rec.streak || 0);
     if (!st.rankWins) { st.rankWins = {}; Object.entries(st.byOpp).forEach(([id, r]) => { st.rankWins[id] = (r.win || 0) - (id === S.opp.id && outcome === "win" ? 1 : 0); }); }
@@ -761,15 +766,30 @@
     const avg = st.practice.games ? (st.practice.totalMoves / st.practice.games).toFixed(1) : "—";
     const total = st.battle.win + st.battle.lose + st.battle.draw;
     const rate = total ? Math.round((st.battle.win / total) * 100) + "%" : "—";
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const mv = (r) => r && r.solved ? `（平均 ${(r.moves / r.solved).toFixed(1)}手・最短 ${r.best}手）` : "";
+    let ol = {}; try { ol = JSON.parse(localStorage.getItem(ONLINE_KEY) || "{}") || {}; } catch (e) { ol = {}; }
+    const olTotal = (ol.win || 0) + (ol.lose || 0) + (ol.draw || 0);
+    const recent = (st.recent || []).concat(ol.recent || []).sort((a, b) => b.t - a.t).slice(0, 10);
+    const day = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+    const word = { win: "勝ち", lose: "負け", draw: "引き分け" };
     $("stats-body").innerHTML =
       `<p>🎓 称号：${rankOf(st).name}（成績 ${schoolPoints(st)}点）</p>` +
       `<p class="sub">自分の学年以上の相手に勝つと点が入る（下の学年の相手は点なし）。点がたまったら先生の進級テスト</p>` +
       `<p>⚔ 対戦：${st.battle.win}勝 ${st.battle.lose}敗 ${st.battle.draw}分（勝率 ${rate}）</p>` +
       C.OPPONENTS.filter((o) => isUnlocked(o, st)).map((o) => {
         const r = st.byOpp[o.id] || { win: 0, lose: 0, draw: 0 };
-        return `<p class="sub">・${o.name}：${r.win}勝 ${r.lose}敗 ${r.draw}分</p>`;
+        return `<p class="sub">・${o.name}：${r.win}勝 ${r.lose}敗 ${r.draw}分${mv(r)}</p>`;
       }).join("") +
+      `<p>🤝 友達と対戦：${olTotal ? `${ol.win || 0}勝 ${ol.lose || 0}敗 ${ol.draw || 0}分（勝率 ${Math.round(((ol.win || 0) / olTotal) * 100)}%）${mv(ol)}` : "まだありません"}</p>` +
+      Object.entries(ol.byName || {}).map(([n, r]) => `<p class="sub">・${esc(n)}：${r.win}勝 ${r.lose}敗 ${r.draw}分</p>`).join("") +
       `<p>✎ 練習：${st.practice.games}回 正解／平均 ${avg}手／最短 ${st.practice.best ?? "—"}手</p>` +
+      (recent.length ? `<p>🕘 最近の対戦（新しい順・タップでコールを見る）</p>` + recent.map((h) => {
+        const head = `${day(h.t)} ${h.k === "online" ? "🤝" : ""}${esc(h.opp)}　${word[h.o] || ""}${h.s ? `　${h.m}手で正解` : ""}`;
+        if (!h.me) return `<p class="sub">・${head}</p>`;
+        const col = (title, list) => `<div><b>${title}</b>${list.map((x, i) => `<span>${i + 1}. ${esc(x)}</span>`).join("") || "<span>—</span>"}</div>`;
+        return `<details class="sub recent"><summary>${head}</summary><div class="recent-cols">${col("あなた", h.me)}${col(esc(h.opp), h.op)}</div>${h.ans ? `<p class="recent-ans">${esc(h.opp)}の数字：${esc(h.ans)}</p>` : ""}</details>`;
+      }).join("") : "") +
       `<p class="note">成績はこの端末にだけ保存されます</p>`;
   }
 
@@ -1227,7 +1247,7 @@
   $("reset-btn").addEventListener("click", () => { $("reset-confirm").hidden = false; $("reset-btn").hidden = true; });
   $("reset-no").addEventListener("click", () => { $("reset-confirm").hidden = true; $("reset-btn").hidden = false; });
   $("reset-yes").addEventListener("click", () => {
-    try { localStorage.removeItem(STATS_KEY); } catch (e) {  }
+    try { localStorage.removeItem(STATS_KEY); localStorage.removeItem(ONLINE_KEY); } catch (e) {  }
     $("reset-confirm").hidden = true; $("reset-btn").hidden = false;
     renderStats(); renderOpponentOptions();
   });
