@@ -193,6 +193,7 @@
   }
   function saveStats(stats) {
     try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (e) {  }
+    try { window.dispatchEvent(new Event("h1b-saved")); } catch (e) {  }
   }
 
   let S = null;
@@ -797,9 +798,11 @@
       Object.assign(pen.style, { left: "62%", top: "33.6%", width: "12%", zIndex: 3 }); pen.dataset.furn = "desk"; box.appendChild(pen);
     }
     const stR = loadStats(), owned = stR.items || {};
-    C.SHOP_ITEMS.filter((it) => owned[it.id] && (!it.slot || it.id === shownIn(stR, it.slot))).forEach((it) => {
+    const onDesk = deskShown(stR);
+    C.SHOP_ITEMS.filter((it) => owned[it.id] && (it.place === "desk" ? onDesk.includes(it.id) : (!it.slot || it.id === shownIn(stR, it.slot)))).forEach((it) => {
       const im = document.createElement("img"); im.className = "furn shop-item"; im.src = it.image; im.alt = it.name; im.draggable = false;
-      Object.assign(im.style, { left: it.x + "%", top: "auto", bottom: (100 - it.b) + "%", width: it.w + "%", zIndex: it.z || 4 }); box.appendChild(im);
+      const x = it.place === "desk" ? C.DESK_SLOTS[onDesk.indexOf(it.id)] - it.w / 2 : it.x;
+      Object.assign(im.style, { left: x + "%", top: "auto", bottom: (100 - it.b) + "%", width: it.w + "%", zIndex: it.z || 4 }); box.appendChild(im);
     });
     if (loadStats().certNew) {
       const sc = document.createElement("img"); sc.className = "furn tappable cert-scroll"; sc.src = "assets/cert_scroll.webp"; sc.alt = "届いた賞状"; sc.draggable = false;
@@ -949,6 +952,12 @@
     const list = C.SHOP_ITEMS.filter((it) => it.slot === slot && owned[it.id]);
     return list.length ? list[list.length - 1].id : null;
   }
+  function deskShown(st) {
+    const owned = st.items || {}, d = (st.deco || {}).desk;
+    if (Array.isArray(d)) return d.filter((id) => owned[id] && C.SHOP_ITEMS.some((it) => it.id === id && it.place === "desk")).slice(0, C.DESK_LIMIT);
+    return C.SHOP_ITEMS.filter((it) => it.place === "desk" && owned[it.id]).map((it) => it.id).slice(0, C.DESK_LIMIT);
+  }
+  function setDesk(st, list) { st.deco = st.deco || {}; st.deco.desk = list.slice(0, C.DESK_LIMIT); }
   function setShown(st, slot, id) { st.deco = st.deco || {}; st.deco[slot] = id; if (slot === "vase") st.vase = id; }
   function renderShop() {
     const st = loadStats(), coins = st.coins || 0, owned = st.items || {};
@@ -963,7 +972,19 @@
       const body = document.createElement("div"); body.className = "shop-body";
       const nm = document.createElement("p"); nm.className = "shop-name"; nm.textContent = (C.SHOP_SETS.includes(it) ? "🌸 " : "") + it.name; body.appendChild(nm);
       if (it.note) { const n = document.createElement("p"); n.className = "shop-note"; n.textContent = it.note; body.appendChild(n); }
-      if (owned[it.id] && it.slot) {
+      if (owned[it.id] && it.place === "desk") {
+        const on = deskShown(st).includes(it.id);
+        const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = on ? "🌷 机に飾っている" : "🗄 引き出しにしまってある"; body.appendChild(o);
+        const b = document.createElement("button"); b.type = "button"; b.className = "shop-buy deco"; b.textContent = on ? "しまう" : "机に飾る";
+        b.addEventListener("click", () => {
+          const s2 = loadStats(), cur = deskShown(s2);
+          if (on) { setDesk(s2, cur.filter((id) => id !== it.id)); $("shop-msg").textContent = `「${it.name}」を引き出しにしまったよ`; }
+          else if (cur.length >= C.DESK_LIMIT) { SND.play("tap"); $("shop-msg").textContent = `机に飾れるのは${C.DESK_LIMIT}こまで。どれかを「しまう」と飾れるよ`; return; }
+          else { setDesk(s2, cur.concat(it.id)); $("shop-msg").textContent = `「${it.name}」を机に飾ったよ`; }
+          saveStats(s2); SND.play("select"); renderShop();
+        });
+        body.appendChild(b);
+      } else if (owned[it.id] && it.slot) {
         if (shownIn(st, it.slot) === it.id) { const o = document.createElement("p"); o.className = "shop-owned"; o.textContent = ({ plant: "🌿", rug: "✨" }[it.slot] || "🌷") + " 飾っている"; body.appendChild(o); }
         else {
           const b = document.createElement("button"); b.type = "button"; b.className = "shop-buy deco"; b.textContent = "飾る";
@@ -997,10 +1018,12 @@
     if ((st.coins || 0) < it.price) return;
     st.coins -= it.price; st.items = st.items || {}; st.items[it.id] = new Date().toISOString().slice(0, 10);
     if (it.slot) setShown(st, it.slot, it.id);
+    let full = false;
+    if (it.place === "desk") { const cur = deskShown(st).filter((id) => id !== it.id); full = cur.length >= C.DESK_LIMIT; if (!full) setDesk(st, cur.concat(it.id)); else setDesk(st, cur); }
     saveStats(st); shopPick = null;
     SND.play("correct");
     renderShop();
-    $("shop-msg").textContent = `「${it.name}」を買ったよ！寮の部屋に飾ったよ`;
+    $("shop-msg").textContent = full ? `「${it.name}」を買ったよ！机がいっぱいなので、引き出しにしまったよ（「しまう」で入れ替えできるよ）` : `「${it.name}」を買ったよ！寮の部屋に飾ったよ`;
   });
   document.querySelectorAll(".shop-tab").forEach((b) => b.addEventListener("click", () => { shopTab = b.dataset.tab; SND.play("select"); $("shop-msg").textContent = ""; renderShop(); }));
 
