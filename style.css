@@ -824,3 +824,6 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 .recent-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 14px; line-height: 1.5; margin: 4px 0; }
 .recent-cols div { display: flex; flex-direction: column; background: rgba(255,255,255,0.06); border-radius: 6px; padding: 4px 8px; }
 .recent-ans { font-size: 14px; margin: 0; }
+
+.ad-coin { display: block; width: 100%; margin: 6px 0 4px; background: #fff4d6; color: #7a4a10; border-color: #f6d36b; }
+.ad-coin:disabled { opacity: 0.6; }

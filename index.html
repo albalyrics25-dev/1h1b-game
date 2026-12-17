@@ -112,6 +112,9 @@
           <button class="btn ghost small" data-go="avatar">🧑 生徒を変える</button>
           <button class="btn ghost small" data-go="title">タイトルへ</button>
         </div>
+        <div class="row room-row">
+          <button class="btn ghost small" id="cloud-btn" type="button">☁<br>データを守る</button>
+        </div>
       </div>
     </section>
 
@@ -215,6 +218,7 @@
     <section class="screen" id="screen-shop" hidden>
       <h2>🛍 学園ショップ</h2>
       <div class="shop-top"><span class="shop-coin" id="shop-coin">🪙 0</span><span class="shop-hint">コインは進級するともらえるよ</span></div>
+      <button class="btn small ad-coin" id="ad-coin-btn" type="button" hidden>🎬 広告を見て 🪙10 もらう</button>
       <div class="shop-tabs" role="tablist">
         <button class="shop-tab on" type="button" data-tab="small">小物</button>
         <button class="shop-tab" type="button" data-tab="flower">お花</button>
@@ -366,6 +370,26 @@
       </div>
     </div>
     <div class="cert-big" id="cert-big" hidden aria-label="賞状（タップでとじる）"></div>
+    <div class="overlay" id="cloud-overlay" hidden>
+      <div class="result-card" role="dialog" aria-label="データを守る">
+        <p class="fa-title">☁ データを守る</p>
+        <p class="note">Googleアカウントでログインすると、学年・コイン・買った物などの記録がネットにも保存されます。スマホを替えても、別の端末でも続きから遊べます。ログインしなくても、今までどおり遊べます。</p>
+        <p id="cloud-who"></p>
+        <div id="cloud-choose" hidden>
+          <p><b>この端末とネットで、記録がちがいます。どちらを使いますか？</b><br><small>選ばなかったほうの記録は消えます</small></p>
+          <p id="cloud-local"></p>
+          <p id="cloud-remote"></p>
+          <div class="row">
+            <button class="btn small" id="cloud-use-local" type="button">この端末</button>
+            <button class="btn small" id="cloud-use-remote" type="button">ネット</button>
+          </div>
+        </div>
+        <p class="msg" id="cloud-status" aria-live="polite"></p>
+        <button class="btn primary" id="cloud-login" type="button">Googleでログイン</button>
+        <button class="btn ghost small" id="cloud-out" type="button" hidden>ログアウト</button>
+        <button class="btn" id="cloud-close" type="button">とじる</button>
+      </div>
+    </div>
     <div class="overlay" id="install-help" hidden>
       <div class="result-card" role="dialog" aria-label="ホーム画面に置く方法">
         <p class="fa-title">📲 ホーム画面に置く</p>
@@ -424,5 +448,7 @@
   <script src="sound.js"></script>
   <script src="bgm.js"></script>
   <script src="main.js"></script>
+  <script src="online_config.js"></script>
+  <script src="cloud.js"></script>
 </body>
 </html>

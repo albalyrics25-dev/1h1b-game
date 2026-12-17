@@ -426,7 +426,8 @@
   const SHOP_SETS = [{ id: "pink_room", name: "ピンクの部屋セット", price: 1200, image: "assets/room_pink_preview.webp", note: "ベッド・クローゼット・カーテン・机・じゅうたん…部屋がまるごとピンクに！", ready: false }];
 
   const DESK_LIMIT = 4, DESK_SLOTS = [31, 39, 53.5, 59.5];
-  const api = { DESK_LIMIT, DESK_SLOTS, OPP_GRADE, COINS_PER_GRADE, SHOP_ITEMS, SHOP_SETS, TEACHER, KANON_REWARDS, FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
+  const AD_COINS = 10, AD_DAILY = 5;
+  const api = { AD_COINS, AD_DAILY, DESK_LIMIT, DESK_SLOTS, OPP_GRADE, COINS_PER_GRADE, SHOP_ITEMS, SHOP_SETS, TEACHER, KANON_REWARDS, FIGURES, WAND_POS, WANDS, BOND_FRAME, BOND_THEME, BOND_REWARDS, BOND_SECRET, FAIRIES, OPPONENTS, REVEAL_LINE, FURNITURE, PLAYERS, RANKS, WIN_POINTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.H1B_CHARS = api;
 })(typeof window !== "undefined" ? window : this);

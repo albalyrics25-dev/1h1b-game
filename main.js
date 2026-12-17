@@ -982,6 +982,7 @@
   function renderShop() {
     const st = loadStats(), coins = st.coins || 0, owned = st.items || {};
     $("shop-coin").textContent = `🪙 ${coins.toLocaleString()}`;
+    renderAdCoin(st);
     document.querySelectorAll(".shop-tab").forEach((b) => { const on = b.dataset.tab === shopTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
     const grid = $("shop-grid"); grid.innerHTML = "";
     const list = shopTab === "room" ? C.SHOP_ITEMS.filter((it) => it.cat === "rug").concat(C.SHOP_SETS) : C.SHOP_ITEMS.filter((it) => it.cat === shopTab);
@@ -1046,6 +1047,31 @@
     $("shop-msg").textContent = full ? `「${it.name}」を買ったよ！机がいっぱいなので、引き出しにしまったよ（「しまう」で入れ替えできるよ）` : `「${it.name}」を買ったよ！寮の部屋に飾ったよ`;
   });
   document.querySelectorAll(".shop-tab").forEach((b) => b.addEventListener("click", () => { shopTab = b.dataset.tab; SND.play("select"); $("shop-msg").textContent = ""; renderShop(); }));
+
+  function adLeft(st) { const a = st.adDaily || {}; return a.day === today() ? Math.max(0, C.AD_DAILY - (a.n || 0)) : C.AD_DAILY; }
+  function renderAdCoin(st) {
+    const b = $("ad-coin-btn"); if (!b) return;
+    const ads = window.H1B_ADS; b.hidden = !(ads && ads.ready && ads.ready());
+    if (b.hidden) return;
+    const left = adLeft(st);
+    b.disabled = left <= 0;
+    b.textContent = left > 0 ? `🎬 広告を見て 🪙${C.AD_COINS} もらう（今日あと${left}回）` : "🎬 今日の広告は終わり。また明日！";
+  }
+  let adBusy = false;
+  $("ad-coin-btn").addEventListener("click", async () => {
+    if (adBusy || !window.H1B_ADS || adLeft(loadStats()) <= 0) return;
+    adBusy = true; $("ad-coin-btn").disabled = true; $("shop-msg").textContent = "広告を読みこんでいます…";
+    let ok = false;
+    try { ok = await window.H1B_ADS.showRewarded(); } catch (e) { ok = false; }
+    adBusy = false;
+    const st = loadStats();
+    if (ok && adLeft(st) > 0) {
+      const a = st.adDaily && st.adDaily.day === today() ? st.adDaily : { day: today(), n: 0 };
+      a.n++; st.adDaily = a; st.coins = (st.coins || 0) + C.AD_COINS; saveStats(st);
+      SND.play("correct"); $("shop-msg").textContent = `🪙${C.AD_COINS}コインもらったよ！`;
+    } else $("shop-msg").textContent = "広告を最後まで見るとコインがもらえるよ。また試してね";
+    renderShop();
+  });
 
   function openCerts() {
     const st = loadStats(), list = $("cert-list"), certs = st.certs || [];
