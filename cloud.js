@@ -45,7 +45,8 @@
       logout: () => A.signOut(auth),
       read: async (uid) => (await D.get(r("users/" + uid + "/save"))).val(),
       write: (uid, v) => D.set(r("users/" + uid + "/save"), v),
-      stamp: () => D.serverTimestamp()
+      stamp: () => D.serverTimestamp(),
+      champion: async () => (await D.get(r("t/champion"))).val()
     };
   }
   let cp = null;
@@ -109,6 +110,7 @@
       if (!u) { ready = false; return; }
       if (was && was.uid === u.uid) return;
       ls.set(K_ON, "on");
+      if (c.champion) c.champion().then((ch) => { ls.set("lblia_1h1b_champion_v1", JSON.stringify({ me: !!(ch && ch.uid === u.uid), week: (ch && ch.week) || "", name: (ch && ch.name) || "" })); window.dispatchEvent(new Event("h1b-champion")); }).catch(() => {});
       try { await sync(); } catch (e) { status("ネットにつながりませんでした（" + (e.code || e.message || e) + "）"); }
     });
     if (fromClick) await c.login();

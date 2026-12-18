@@ -827,3 +827,5 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 
 .ad-coin { display: block; width: 100%; margin: 6px 0 4px; background: #fff4d6; color: #7a4a10; border-color: #f6d36b; }
 .ad-coin:disabled { opacity: 0.6; }
+
+.tourney-btn { flex: 1; background: linear-gradient(135deg, #6b4a12, #3a2a5e); border-color: var(--yellow); color: var(--yellow); text-decoration: none; }

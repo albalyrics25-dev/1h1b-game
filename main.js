@@ -84,6 +84,9 @@
     return C.RANKS.indexOf(rankFor(schoolPoints(st)));
   }
   function rankOf(st) { return C.RANKS[gradeOf(st)]; }
+  function isChampion() { try { return !!(JSON.parse(localStorage.getItem("lblia_1h1b_champion_v1")) || {}).me; } catch (e) { return false; } }
+  const SHUSEKI = { name: "首席", badge: "👑", frame: "rainbow" };
+  window.addEventListener("h1b-champion", () => { try { renderProfile(); } catch (e) {  } });
   function nextGrade(st) { return C.RANKS[gradeOf(st) + 1] || null; }
   function testReady(st) { st = st || loadStats(); const nx = nextGrade(st); return !!nx && schoolPoints(st) >= nx.min; }
   function teacherFor(st) {
@@ -774,7 +777,7 @@
     const day = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
     const word = { win: "勝ち", lose: "負け", draw: "引き分け" };
     $("stats-body").innerHTML =
-      `<p>🎓 称号：${rankOf(st).name}（成績 ${schoolPoints(st)}点）</p>` +
+      `<p>🎓 称号：${isChampion() ? "首席👑（週末大会の優勝）・学年は" : ""}${rankOf(st).name}（成績 ${schoolPoints(st)}点）</p>` +
       `<p class="sub">自分の学年以上の相手に勝つと点が入る（下の学年の相手は点なし）。点がたまったら先生の進級テスト</p>` +
       `<p>⚔ 対戦：${st.battle.win}勝 ${st.battle.lose}敗 ${st.battle.draw}分（勝率 ${rate}）</p>` +
       C.OPPONENTS.filter((o) => isUnlocked(o, st)).map((o) => {
@@ -853,7 +856,7 @@
     $("room-practice").classList.toggle("guide", guide);
   }
   function renderProfile() {
-    const pst = loadStats(), wins = schoolPoints(pst), r = rankOf(pst), nx = nextGrade(pst);
+    const pst = loadStats(), wins = schoolPoints(pst), r0 = rankOf(pst), r = isChampion() ? Object.assign({}, r0, SHUSEKI) : r0, nx = nextGrade(pst);
     const face = $("profile-face");
     renderAvatar(face, playerAvatar() || partner());
     const kst = loadStats();
