@@ -1302,6 +1302,16 @@
 
   (() => {
     const st = loadStats();
+    st.gift = st.gift || {};
+    if (st.gift.t1) return;
+    st.gift.t1 = today(); st.coins = (st.coins || 0) + 100;
+    saveStats(st);
+    $("gift-overlay").hidden = false;
+    $("gift-close").addEventListener("click", () => { $("gift-overlay").hidden = true; if (typeof renderRoom === "function") try { renderRoom(); } catch (e) {} });
+  })();
+
+  (() => {
+    const st = loadStats();
     if (typeof st.grade === "number") return;
     st.grade = gradeOf(st); st.keepUnlocked = st.keepUnlocked || {};
     C.OPPONENTS.forEach((o) => { if (o.unlock && oldUnlocked(o, st)) st.keepUnlocked[o.id] = true; });
