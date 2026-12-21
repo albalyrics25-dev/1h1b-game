@@ -28,7 +28,7 @@ function backend() {
 let B = null, pub = null, myQual = null, champ = null, week = null, busy = false;
 const unsub = [];
 function info(t) { $("t-info").textContent = t || ""; }
-function err(t) { $("t-err").textContent = t || ""; }
+function err(t) { $("t-err").textContent = t || ""; if (t) { try { $("t-err").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {  } } }
 function coins() { try { return (JSON.parse(ls.get(STATS_KEY)) || {}).coins || 0; } catch (e) { return 0; } }
 function payFee() {
   try { const st = JSON.parse(ls.get(STATS_KEY)) || {}; st.coins = Math.max(0, (st.coins || 0) - T.CFG.fee); st.tourney = st.tourney || {}; st.tourney[week] = "entered"; ls.set(STATS_KEY, JSON.stringify(st)); ls.set(DIRTY_KEY, "1"); } catch (e) {  }
@@ -123,11 +123,14 @@ function renderQual(ph) {
   if (e && e.done) {
     $("t-qual-result").textContent = `${e.moves}手・${fmt(e.ms)}`;
     const place = rk.findIndex((x) => x.uid === B.uid) + 1;
-    $("t-qual-place").textContent = place ? `いま ${place}位（${rk.length}人中）。上位${T.CFG.size}人が本戦に出られます` : "";
+    const pass = place && place <= T.CFG.size;
+    $("t-qual-place").textContent = !place ? "" : ph === "qual"
+      ? (pass ? `いまは本戦に進める順位です（上位${T.CFG.size}人）。締め切りまでに順位が下がることもあります` : `いまは本戦に進める順位の外です（上位${T.CFG.size}人が本戦）`)
+      : (pass ? `🎉 予選通過！ 土曜 ${String(T.CFG.hour).padStart(2, "0")}:${String(T.CFG.minute).padStart(2, "0")} の本戦に来てね` : "予選通過ならず。次の大会でまた挑戦してね");
   }
-  $("t-rank").innerHTML = rk.slice(0, 20).map((x, i) => `<li class="${x.uid === B.uid ? "me" : ""}${i === T.CFG.size - 1 ? " cut" : ""}"><span class="n">${i + 1}</span><span class="nm">${esc(x.name)}</span><span class="mv">${x.moves}手・${fmt(x.ms)}</span></li>`).join("") || "<li>まだだれもクリアしていません</li>";
+  $("t-rank").innerHTML = e && e.done ? "" : "<li>クリアすると、本戦に進めるかどうかがここに出ます</li>";
   const all = Object.keys((pub && pub.entries) || {}).length;
-  $("t-rank-note").textContent = `参加 ${all}人・クリア ${rk.length}人（線より上が本戦）`;
+  $("t-rank-note").textContent = `参加 ${all}人・クリア ${rk.length}人`;
 }
 
 function renderBracket() {
