@@ -139,6 +139,12 @@ function renderBracket() {
   $("t-champ-name").textContent = pub.champion ? pub.champion.name : "（参加者がいませんでした）";
   const m = myMatch();
   $("t-go-match").hidden = !(m && m.status !== "over");
+  const finalist = T.arr(pub.seeds).includes(B.uid);
+  $("t-main-closed").hidden = finalist;
+  if (!finalist) {
+    $("t-main-closed-text").textContent = pub.status === "done" ? "今回の大会は終わりました。本戦のトーナメントは、予選を通過した人だけが見られます。次の大会でまた挑戦してね！" : "いま本戦の最中です。本戦のトーナメントは、予選を通過した人だけが見られます。";
+    $("t-bracket").innerHTML = ""; return;
+  }
   $("t-bracket").innerHTML = rounds.map((ids, r) => `<div class="t-round"><h4>${T.roundName(r, br.size)}</h4>${ids.map((id) => {
     const x = pub.matches[id]; if (!x) return "";
     const p = (s) => { const uid = x[s]; const cls = x.status === "over" ? (x.winner === s ? "win" : "lose") : ""; return `<div class="p ${cls}"><span>${uid ? esc(nameOf(uid)) : "（なし）"}</span><span>${x.winner === s ? "勝ち" : ""}</span></div>`; };
