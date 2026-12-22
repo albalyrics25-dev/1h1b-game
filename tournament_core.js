@@ -12,6 +12,7 @@
     fee: 100, size: 8,
     dates: ["2026-12-26"],
     cpuFill: true,
+    cpuQualMoves: [27, 34],
     cpuLevels: ["soft", "easy", "mid", "normal", "rival", "strong", "hard", "ultra"],
     cpuNames: ["みお", "ゆうと", "さくら", "ルカ", "なぎ", "そら", "こはる", "レン", "つむぎ", "はると"],
     cpuFairies: ["flare", "aqua", "aeru", "terra"],
@@ -115,7 +116,6 @@
   }
   const isCpu = (T, uid) => !!(uid && T.priv.cpu && T.priv.cpu[uid]);
   const between = (r, rng) => r[0] + Math.floor(rng() * (r[1] - r[0]));
-  function solveMoves(level, secret, rng) { const h = []; for (let k = 0; k < 80; k++) { const g = cpuGuess(level, h, rng), r = judge(g, secret); h.push({ g, h: r.hit, b: r.blow }); if (r.hit === 4) break; } return h.length; }
   function addCpus(T, now, rng, cfg) {
     T.priv.cpu = T.priv.cpu || {};
     const taken = new Set(Object.values(T.pub.entries).map((e) => e.name));
@@ -125,8 +125,10 @@
     cfg.cpuLevels.forEach((level, k) => {
       if (k >= names.length) return;
       const uid = "c" + (k + 1) + Math.floor(rng() * 1e6).toString(36);
-      const moves = solveMoves(level, T.priv.secret || randomSecret(rng), rng);
-      T.pub.entries[uid] = { name: names[k], fairy: cfg.cpuFairies[Math.floor(rng() * cfg.cpuFairies.length)], at: now - between([86400000, 400000000], rng), done: true, moves, ms: moves * between([20000, 60000], rng) };
+      const moves = between(cfg.cpuQualMoves, rng);
+      const w = weekOf(now, cfg), last = Math.max(now, w.closeAt - 2 * H);
+      const at = between([now - 30 * H, last], rng);
+      T.pub.entries[uid] = { name: names[k], fairy: cfg.cpuFairies[Math.floor(rng() * cfg.cpuFairies.length)], at, done: true, moves, ms: moves * between([20000, 45000], rng) };
       T.priv.cpu[uid] = { level };
       out.push(uid);
     });
@@ -169,9 +171,9 @@
   }
   function buildBracket(T, now, rng = Math.random, cfg = CFG) {
     if (T.pub.bracket || T.pub.status === "done") return false;
-    const cleared = ranking(T.pub).length;
-    if (cfg.cpuFill && cleared >= 1 && cleared < cfg.size) addCpus(T, now, rng, cfg);
     const top = ranking(T.pub).slice(0, cfg.size);
+    if (!top.some((e) => !isCpu(T, e.uid))) { T.pub.status = "done"; T.pub.champion = null; T.pub.bracket = { rounds: [] }; T.pub.seeds = []; return true; }
+
     T.pub.seeds = top.map((e) => e.uid);
     T.pub.status = "main";
     if (top.length === 0) { T.pub.status = "done"; T.pub.champion = null; T.pub.bracket = { rounds: [] }; return true; }
@@ -247,6 +249,10 @@
     let changed = false;
     const w = weekOf(now, cfg);
     if (!cfg.dates.includes(w.week)) return false;
+    if (cfg.cpuFill && !T.priv.cpu && !T.pub.bracket && T.pub.status !== "done") {
+      if (!T.priv.secret) T.priv.secret = randomSecret(rng);
+      addCpus(T, now, rng, cfg); changed = true;
+    }
     if (!T.pub.bracket && T.pub.status !== "done" && now >= w.mainAt) changed = buildBracket(T, now, rng, cfg) || changed;
     if (!T.pub.bracket || T.pub.status === "done") return changed;
     Object.values(T.pub.matches || {}).forEach((m) => {

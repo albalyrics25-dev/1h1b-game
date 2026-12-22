@@ -193,8 +193,8 @@ function renderQual(ph) {
       : (pass ? `🎉 予選通過！ 土曜 ${String(T.CFG.hour).padStart(2, "0")}:${String(T.CFG.minute).padStart(2, "0")} の本戦に来てね` : "予選通過ならず。次の大会でまた挑戦してね");
   }
   $("t-rank").innerHTML = e && e.done ? "" : "<li>クリアすると、本戦に進めるかどうかがここに出ます</li>";
-  const all = Object.keys((pub && pub.entries) || {}).length;
-  $("t-rank-note").textContent = `参加 ${all}人・クリア ${rk.length}人`;
+  const nowMs = B.now(), seen = Object.values((pub && pub.entries) || {}).filter((x) => (x.at || 0) <= nowMs);
+  $("t-rank-note").textContent = `参加 ${seen.length}人・クリア ${seen.filter((x) => x.done && (x.at || 0) + (x.ms || 0) <= nowMs).length}人`;
 }
 
 function renderBracket() {
