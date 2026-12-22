@@ -10,7 +10,14 @@
     turnMs: 65 * 1000,
     maxGames: 5,
     fee: 100, size: 8,
-    dates: ["2026-12-26"]
+    dates: ["2026-12-26"],
+    cpuFill: true,
+    cpuLevels: ["soft", "easy", "mid", "normal", "rival", "strong", "hard", "ultra"],
+    cpuNames: ["みお", "ゆうと", "さくら", "ルカ", "なぎ", "そら", "こはる", "レン", "つむぎ", "はると"],
+    cpuFairies: ["flare", "aqua", "aeru", "terra"],
+    cpuSecretMs: [12000, 40000],
+    cpuThinkMs: [7000, 22000],
+    cpuVsCpuMs: [150000, 300000]
   };
   const H = 3600 * 1000, D = 24 * H;
 
@@ -83,6 +90,78 @@
       .sort((a, b) => a.moves - b.moves || a.ms - b.ms || a.at - b.at);
   }
 
+  const CPU_LV = {
+    soft: { gradual: true, r0: 0.65, rDec: 0.012, step: 12, full: 42 }, easy: { gradual: true, r0: 0.55, rDec: 0.015, step: 10, full: 36 },
+    mid: { gradual: true, r0: 0.45, rDec: 0.03, step: 6, full: 22 }, normal: { gradual: true, r0: 0.35, rDec: 0.03, step: 5, full: 18 },
+    rival: { gradual: true, r0: 0.4, rDec: 0.025, step: 5, full: 20 }, strong: { gradual: true, r0: 0.2, rDec: 0.03, step: 4, full: 13 },
+    hard: { memory: 2, fullAfter: 7, random: 0 }, ultra: { memory: 3, fullAfter: 4, random: 0.1 }
+  };
+  let ALLC = null;
+  function allCands() { if (ALLC) return ALLC; ALLC = []; for (let n = 1000; n <= 9999; n++) { const t = String(n); if (valid(t)) ALLC.push(t); } return ALLC; }
+  function cpuGuess(level, hist, rng = Math.random) {
+    const p = CPU_LV[level] || CPU_LV.normal, t = hist.length;
+    let used;
+    if (p.gradual) {
+      if (rng() < Math.max(0, p.r0 - t * p.rDec)) return randomSecret(rng);
+      used = t >= p.full ? hist : hist.slice(-(1 + Math.floor(t / p.step)));
+    } else {
+      const full = t >= p.fullAfter;
+      if (!full && rng() < p.random) return randomSecret(rng);
+      used = full ? hist : hist.slice(-p.memory);
+    }
+    let c = allCands();
+    for (const h of used) c = c.filter((x) => { const r = judge(h.g, x); return r.hit === h.h && r.blow === h.b; });
+    return c.length ? c[Math.floor(rng() * c.length)] : randomSecret(rng);
+  }
+  const isCpu = (T, uid) => !!(uid && T.priv.cpu && T.priv.cpu[uid]);
+  const between = (r, rng) => r[0] + Math.floor(rng() * (r[1] - r[0]));
+  function solveMoves(level, secret, rng) { const h = []; for (let k = 0; k < 80; k++) { const g = cpuGuess(level, h, rng), r = judge(g, secret); h.push({ g, h: r.hit, b: r.blow }); if (r.hit === 4) break; } return h.length; }
+  function addCpus(T, now, rng, cfg) {
+    T.priv.cpu = T.priv.cpu || {};
+    const taken = new Set(Object.values(T.pub.entries).map((e) => e.name));
+    const names = cfg.cpuNames.filter((x) => !taken.has(x));
+    for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
+    const out = [];
+    cfg.cpuLevels.forEach((level, k) => {
+      if (k >= names.length) return;
+      const uid = "c" + (k + 1) + Math.floor(rng() * 1e6).toString(36);
+      const moves = solveMoves(level, T.priv.secret || randomSecret(rng), rng);
+      T.pub.entries[uid] = { name: names[k], fairy: cfg.cpuFairies[Math.floor(rng() * cfg.cpuFairies.length)], at: now - between([86400000, 400000000], rng), done: true, moves, ms: moves * between([20000, 60000], rng) };
+      T.priv.cpu[uid] = { level };
+      out.push(uid);
+    });
+    return out;
+  }
+  function cpuStep(T, m, now, rng, cfg) {
+    if (m.status === "over") return false;
+    const ca = isCpu(T, m.a), cb = isCpu(T, m.b); if (!ca && !cb) return false;
+    T.priv.at = T.priv.at || {};
+    const key = m.id + "g" + m.game + "n" + arr(m.moves).length + m.status;
+    if (!T.priv.at[key]) { T.priv.at[key] = now + between(ca && cb ? cfg.cpuVsCpuMs : m.status === "secret" ? cfg.cpuSecretMs : cfg.cpuThinkMs, rng); return true; }
+    if (now < T.priv.at[key]) return false;
+    delete T.priv.at[key];
+    if (ca && cb) {
+      const sa = randomSecret(rng), sb = randomSecret(rng); T.priv.ms[m.id + "g" + m.game] = { a: sa, b: sb };
+      m.ready = { a: true, b: true }; startTurns(m, now, rng);
+      for (let i = 0; i < 80 && m.status === "play"; i++) {
+        const s = whoseTurn(m), hist = arr(m.moves).filter((x) => x.by === s && !x.skip);
+        const g = cpuGuess(T.priv.cpu[m[s]].level, hist, rng), r = judge(g, s === "a" ? sb : sa);
+        m.moves = arr(m.moves); m.moves.push({ by: s, g, h: r.hit, b: r.blow }); afterMove(T, m, now, rng);
+        if (m.status === "secret") { T.priv.ms[m.id + "g" + m.game] = { a: randomSecret(rng), b: randomSecret(rng) }; m.ready = { a: true, b: true }; startTurns(m, now, rng); }
+      }
+      if (m.status !== "over") finish(T, m, rng() < 0.5 ? "a" : "b", "solved", now);
+      return true;
+    }
+    const s = ca ? "a" : "b";
+    if (m.status === "secret") { if (!(m.ready && m.ready[s])) setSecret(T, m.id, m[s], randomSecret(rng), now, rng); return true; }
+    if (m.status === "play" && whoseTurn(m) === s) {
+      const hist = arr(m.moves).filter((x) => x.by === s && !x.skip);
+      call(T, m.id, m[s], cpuGuess(T.priv.cpu[m[s]].level, hist, rng), now, rng);
+      return true;
+    }
+    return false;
+  }
+
   function newMatch(id, a, b, round, now, cfg) {
     const m = { id, round, a: a || null, b: b || null, status: "secret", game: 1, ready: { a: false, b: false }, moves: [], games: [], deadline: now + cfg.secretMs, winner: null };
     if (!m.a || !m.b) { m.status = "over"; m.winner = m.a ? "a" : m.b ? "b" : null; m.reason = "bye"; }
@@ -90,6 +169,8 @@
   }
   function buildBracket(T, now, rng = Math.random, cfg = CFG) {
     if (T.pub.bracket || T.pub.status === "done") return false;
+    const cleared = ranking(T.pub).length;
+    if (cfg.cpuFill && cleared >= 1 && cleared < cfg.size) addCpus(T, now, rng, cfg);
     const top = ranking(T.pub).slice(0, cfg.size);
     T.pub.seeds = top.map((e) => e.uid);
     T.pub.status = "main";
@@ -169,6 +250,7 @@
     if (!T.pub.bracket && T.pub.status !== "done" && now >= w.mainAt) changed = buildBracket(T, now, rng, cfg) || changed;
     if (!T.pub.bracket || T.pub.status === "done") return changed;
     Object.values(T.pub.matches || {}).forEach((m) => {
+      if (isCpu(T, m.a) && isCpu(T, m.b)) return;
       if (m.status === "secret" && now > m.deadline) {
         const r = m.ready || {};
         if (r.a && !r.b) finish(T, m, "a", "noshow", now);
@@ -179,6 +261,7 @@
         m.moves = arr(m.moves); m.moves.push({ by: whoseTurn(m), skip: true }); afterMove(T, m, now, rng); changed = true;
       }
     });
+    Object.values(T.pub.matches || {}).forEach((m) => { if (cpuStep(T, m, now, rng, cfg)) changed = true; });
     const rounds = arr(T.pub.bracket.rounds).map(arr), cur = rounds[rounds.length - 1];
     const ms = cur.map((id) => T.pub.matches[id]);
     if (ms.every((m) => m.status === "over")) {
@@ -209,7 +292,7 @@
   function nextDate(now, cfg = CFG) { const wk = weekOf(now, cfg).week; return cfg.dates.filter((d) => d >= wk).sort()[0] || null; }
   function roundName(r, size) { const total = Math.round(Math.log2(size || 8)), left = total - r; return left === 1 ? "決勝" : left === 2 ? "準決勝" : "1回戦"; }
 
-  const api = { CFG, nextDate, weekOf, phase, valid, judge, randomSecret, init, enter, qualStart, qualGuess, ranking, buildBracket, setSecret, call, surrender, advance, view, whoseTurn, roundName, arr, sideOf };
+  const api = { cpuGuess, isCpu, CFG, nextDate, weekOf, phase, valid, judge, randomSecret, init, enter, qualStart, qualGuess, ranking, buildBracket, setSecret, call, surrender, advance, view, whoseTurn, roundName, arr, sideOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.H1B_TOURNEY = api;
 })(typeof window !== "undefined" ? window : this);

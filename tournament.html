@@ -72,7 +72,7 @@
         <p>① <b>予選</b>：参加した人は全員、<b>同じ秘密の数字</b>を当てる（期間中いつでも1回だけ）。手数が少ない順、同じなら時間が短い順。</p>
         <p>② <b>本戦</b>：大会の日の土曜 <span class="t-main-time">21:00</span> から、予選の<b>上位8人</b>がトーナメント（1回戦 → 準決勝 → 決勝）。</p>
         <p>③ 優勝した人は、次の大会まで<b>首席👑</b>（学校に1人だけ）。</p>
-        <p class="t-note">本戦の時間に来なかった人は負け・引き分けはもう1試合。ごほうびは称号だけで、お金や物はありません。</p>
+        <p class="t-note">本戦の時間に来なかった人は負け・引き分けはもう1試合。ごほうびは称号だけで、お金や物はありません。参加が少ないときは、コンピューターの生徒も参加します。</p>
       </div>
       <div id="t-enter-box">
         <button class="btn primary" id="t-enter" type="button">参加する（🪙100）</button>
@@ -89,6 +89,17 @@
         <p class="t-turn me">予選：秘密の数字を当てよう</p>
         <p class="t-big" id="t-qual-clock">0:00</p>
         <div class="hist t-hist"><h3>あなたのコール</h3><ol id="t-qual-hist"></ol></div>
+        <div class="memo">
+          <p class="memo-pick-hint" id="t-qual-memo-hint" hidden>▼ 予想する数字をえらんでね（もう一度押すと消す）</p>
+          <h3 id="t-qual-memo-title">📝 メモ用<span class="memo-note">（答えには入りません）</span><small class="memo-how">タップで ○→×→空</small></h3>
+          <div class="memo-row" id="t-qual-memo"></div>
+          <div class="pos-memo">
+            <span class="pm-label">場所の予想</span>
+            <span class="pm-cells" id="t-qual-pm-cells"></span>
+            <button class="pm-use" id="t-qual-pm-use" type="button">答えに入れる</button>
+          </div>
+        </div>
+        <p class="input-label">✏ 答えを入力<small class="input-how">枠をタップすると、その場所に入るよ</small></p>
         <div class="slots" id="t-qual-slots"></div>
         <p class="msg" id="t-qual-msg"></p>
         <div class="keypad" data-t-keypad="qual"></div>
@@ -139,6 +150,17 @@
           <div class="hist"><h3>あなたのコール</h3><ol id="t-m-me"></ol></div>
           <div class="hist"><h3 id="t-m-op-title">相手のコール</h3><ol id="t-m-op"></ol></div>
         </div>
+        <div class="memo">
+          <p class="memo-pick-hint" id="t-guess-memo-hint" hidden>▼ 予想する数字をえらんでね（もう一度押すと消す）</p>
+          <h3 id="t-guess-memo-title">📝 メモ用<span class="memo-note">（答えには入りません）</span><small class="memo-how">タップで ○→×→空</small></h3>
+          <div class="memo-row" id="t-guess-memo"></div>
+          <div class="pos-memo">
+            <span class="pm-label">場所の予想</span>
+            <span class="pm-cells" id="t-guess-pm-cells"></span>
+            <button class="pm-use" id="t-guess-pm-use" type="button">答えに入れる</button>
+          </div>
+        </div>
+        <p class="input-label">✏ 答えを入力<small class="input-how">枠をタップすると、その場所に入るよ</small></p>
         <div class="slots" id="t-guess-slots"></div>
         <p class="msg" id="t-guess-msg"></p>
         <div class="keypad" data-t-keypad="guess"></div>

@@ -44,24 +44,88 @@ async function act(name, data) {
 const inputs = { qual: [], secret: [], guess: [] };
 const slotIds = { qual: "t-qual-slots", secret: "t-secret-slots", guess: "t-guess-slots" };
 const msgIds = { qual: "t-qual-msg", secret: "t-secret-msg", guess: "t-guess-msg" };
+const cursor = { qual: 0, secret: 0, guess: 0 };
+const filledN = (a) => a.filter((v) => v !== undefined).length;
+const nextEmpty = (a, from) => { for (let i = from; i < 4; i++) if (a[i] === undefined) return i; for (let i = 0; i < from; i++) if (a[i] === undefined) return i; return -1; };
+const trimA = (a) => { while (a.length && a[a.length - 1] === undefined) a.pop(); };
 function renderSlots(kind) {
   const box = $(slotIds[kind]); box.innerHTML = ""; const a = inputs[kind];
-  for (let i = 0; i < 4; i++) { const d = document.createElement("div"); d.className = "slot" + (a[i] === undefined ? " empty" : "") + (i === a.length ? " cur" : ""); d.textContent = a[i] ?? "＿"; box.appendChild(d); }
+  if (cursor[kind] >= 0 && a[cursor[kind]] === undefined && filledN(a) >= 4) cursor[kind] = -1;
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement("button"); d.type = "button";
+    d.className = "slot" + (a[i] === undefined ? " empty" : "") + (i === cursor[kind] ? " cur" : "");
+    d.textContent = a[i] ?? "＿";
+    d.onclick = () => { cursor[kind] = cursor[kind] === i ? -1 : i; renderSlots(kind); };
+    box.appendChild(d);
+  }
   document.querySelectorAll(`[data-t-keypad="${kind}"] button[data-n]`).forEach((b) => b.classList.toggle("used", a.includes(Number(b.dataset.n))));
 }
 function keypad(kind) {
   const pad = document.querySelector(`[data-t-keypad="${kind}"]`), msg = (t) => { $(msgIds[kind]).textContent = t; };
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((n) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.dataset.n = n;
-    b.onclick = () => { const a = inputs[kind]; if (a.length >= 4) return msg("4桁まで入力できます"); if (a.includes(n)) return msg("同じ数字は使えません"); if (!a.length && n === 0) return msg("先頭に0は使えません"); a.push(n); msg(""); renderSlots(kind); };
+    b.onclick = () => {
+      const a = inputs[kind]; let pos = cursor[kind];
+      if (pos < 0 || pos >= 4) pos = nextEmpty(a, 0);
+      if (pos < 0) return msg("4桁まで入力できます（変えたいときは枠をタップ）");
+      if (a.some((v, i) => v === n && i !== pos)) return msg("同じ数字は使えません");
+      if (pos === 0 && n === 0) return msg("先頭に0は使えません");
+      a[pos] = n; cursor[kind] = nextEmpty(a, pos + 1); msg(""); renderSlots(kind);
+    };
     pad.appendChild(b);
   });
-  const back = document.createElement("button"); back.type = "button"; back.textContent = "↩ 1つ消す"; back.className = "wide"; back.onclick = () => { inputs[kind].pop(); renderSlots(kind); };
-  const clear = document.createElement("button"); clear.type = "button"; clear.textContent = "全消し"; clear.className = "wide clear"; clear.onclick = () => { inputs[kind].length = 0; renderSlots(kind); };
+  const back = document.createElement("button"); back.type = "button"; back.textContent = "↩ 1つ消す"; back.className = "wide";
+  back.onclick = () => {
+    const a = inputs[kind]; if (!filledN(a)) return;
+    let pos = cursor[kind];
+    if (!(pos >= 0 && a[pos] !== undefined)) { pos = -1; a.forEach((v, k) => { if (v !== undefined) pos = k; }); }
+    a[pos] = undefined; trimA(a); cursor[kind] = pos; renderSlots(kind);
+  };
+  const clear = document.createElement("button"); clear.type = "button"; clear.textContent = "全消し"; clear.className = "wide clear";
+  clear.onclick = () => { inputs[kind].length = 0; cursor[kind] = 0; renderSlots(kind); };
   pad.append(back, clear); renderSlots(kind);
 }
 ["qual", "secret", "guess"].forEach(keypad);
-const take = (kind) => { const a = inputs[kind]; if (a.length !== 4) { $(msgIds[kind]).textContent = "4けた入れてね"; return null; } return a.join(""); };
+const resetInput = (kind) => { inputs[kind].length = 0; cursor[kind] = 0; renderSlots(kind); };
+
+const memoState = {};
+function buildMemo(kind) {
+  const st = memoState[kind] = { pos: [], sel: -1 };
+  const box = $(`t-${kind}-memo`); box.innerHTML = "";
+  for (let n = 0; n <= 9; n++) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "memo-cell"; b.dataset.state = "";
+    b.innerHTML = `<span class="d">${n}</span><span class="m"></span>`;
+    b.onclick = () => {
+      if (st.sel >= 0) { if (st.pos[st.sel] === n) st.pos[st.sel] = undefined; else { st.pos.forEach((v, k) => { if (v === n && k !== st.sel) st.pos[k] = undefined; }); st.pos[st.sel] = n; } st.sel = -1; renderPos(kind); return; }
+      const next = { "": "ok", ok: "ng", ng: "" }[b.dataset.state];
+      b.dataset.state = next; b.className = "memo-cell" + (next ? " " + next : "");
+      b.querySelector(".m").textContent = { "": "", ok: "○", ng: "×" }[next];
+    };
+    box.appendChild(b);
+  }
+  $(`t-${kind}-pm-use`).onclick = () => {
+    if (!st.pos.some((v) => v !== undefined)) { $(msgIds[kind]).textContent = "場所の予想に数字を入れてね"; return; }
+    const a = inputs[kind]; a.length = 0; st.pos.slice(0, 4).forEach((v, i) => { a[i] = v; }); trimA(a);
+    cursor[kind] = nextEmpty(a, 0); st.sel = -1; renderPos(kind);
+    $(msgIds[kind]).textContent = filledN(a) === 4 ? "" : "空いている枠に数字を入れてね"; renderSlots(kind);
+  };
+  renderPos(kind);
+}
+function renderPos(kind) {
+  const st = memoState[kind], box = $(`t-${kind}-pm-cells`); box.innerHTML = "";
+  for (let i = 0; i < 4; i++) {
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "pm-cell" + (st.pos[i] === undefined ? " empty" : "") + (i === st.sel ? " sel" : "");
+    b.textContent = st.pos[i] ?? "?"; b.setAttribute("aria-label", `${i + 1}桁目の予想`);
+    b.onclick = () => { st.sel = st.sel === i ? -1 : i; renderPos(kind); };
+    box.appendChild(b);
+  }
+  const row = $(`t-${kind}-memo`); row.classList.toggle("picking", st.sel >= 0);
+  $(`t-${kind}-memo-title`).hidden = st.sel >= 0; $(`t-${kind}-memo-hint`).hidden = st.sel < 0;
+  row.querySelectorAll(".memo-cell").forEach((c, d) => { c.disabled = st.sel === 0 && d === 0; c.classList.toggle("chosen", st.sel >= 0 && st.pos[st.sel] === d); });
+}
+buildMemo("qual"); buildMemo("guess");
+const take = (kind) => { const a = inputs[kind]; if (filledN(a) !== 4 || a.length !== 4) { $(msgIds[kind]).textContent = "4けた入れてね"; return null; } return a.join(""); };
 
 function show(id) { ["t-login", "t-qual", "t-main", "t-match"].forEach((s) => { $(s).hidden = s !== id; }); }
 let view = "auto";
@@ -99,7 +163,7 @@ function render() {
   if (!B.google) { show("t-login"); return; }
   if (ph === "qual" || ph === "closed" || !(pub && pub.bracket)) { renderQual(ph); show("t-qual"); return; }
   const m = myMatch();
-  if (m && m.id + m.game !== lastMatchKey) { lastMatchKey = m.id + m.game; if (m.status !== "over") view = "auto"; }
+  if (m && m.id + m.game !== lastMatchKey) { lastMatchKey = m.id + m.game; buildMemo("guess"); resetInput("guess"); if (m.status !== "over") view = "auto"; }
   if (m && view === "auto" && (m.status !== "over" || shownOver !== m.id)) { renderMatch(m); show("t-match"); return; }
   renderBracket(); show("t-main");
 }
@@ -183,7 +247,7 @@ function renderMatch(m) {
   }
 }
 let lastPoke = 0;
-function poke() { if (Date.now() - lastPoke < 8000) return; lastPoke = Date.now(); B.call("tPoke", {}).catch(() => {}); }
+function poke() { if (Date.now() - lastPoke < 6000) return; lastPoke = Date.now(); B.call("tPoke", {}).catch(() => {}); }
 
 $("t-enter").onclick = async () => {
   if (coins() < T.CFG.fee) return;
@@ -195,19 +259,19 @@ $("t-qual-start").onclick = async () => { const r = await act("tQualStart", {});
 $("t-qual-call").onclick = async () => {
   const g = take("qual"); if (!g) return;
   const r = await act("tQualGuess", { guess: g });
-  if (r) { inputs.qual.length = 0; renderSlots("qual"); $("t-qual-msg").textContent = r.done ? "🎉 当たり！" : `${r.hit}H ${r.blow}B`; }
+  if (r) { resetInput("qual"); $("t-qual-msg").textContent = r.done ? "🎉 当たり！" : `${r.hit}H ${r.blow}B`; }
 };
-$("t-secret-random").onclick = () => { inputs.secret = T.randomSecret().split("").map(Number); renderSlots("secret"); };
+$("t-secret-random").onclick = () => { inputs.secret = T.randomSecret().split("").map(Number); cursor.secret = -1; renderSlots("secret"); };
 $("t-secret-ok").onclick = async () => {
   const m = myMatch(); const s = take("secret"); if (!m || !s) return;
   ls.set(secretKey(m), s);
   const r = await act("tSecret", { match: m.id, secret: s });
-  if (r) { inputs.secret.length = 0; renderSlots("secret"); }
+  if (r) resetInput("secret");
 };
 $("t-call").onclick = async () => {
   const m = myMatch(); const g = take("guess"); if (!m || !g) return;
   const r = await act("tCall", { match: m.id, guess: g });
-  if (r) { inputs.guess.length = 0; renderSlots("guess"); $("t-guess-msg").textContent = ""; }
+  if (r) { resetInput("guess"); $("t-guess-msg").textContent = ""; }
 };
 $("t-giveup").onclick = async () => { const m = myMatch(); if (m && confirm("あきらめると負けになります。いいですか？")) await act("tSurrender", { match: m.id }); };
 $("t-to-bracket").onclick = () => { view = "bracket"; const m = myMatch(); if (m && m.status === "over") shownOver = m.id; render(); };
@@ -226,4 +290,5 @@ function watchWeek() {
   B.watch("t/champion", (v) => { champ = v; if (B.uid) ls.set("lblia_1h1b_champion_v1", JSON.stringify({ me: !!(v && v.uid === B.uid), week: (v && v.week) || "", name: (v && v.name) || "" })); });
   watchWeek(); render();
   setInterval(() => { watchWeek(); render(); }, 500);
+  setInterval(() => { if (pub && pub.status === "main") poke(); }, 3000);
 })();
