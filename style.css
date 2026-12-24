@@ -829,3 +829,5 @@ button.slot { font-family: inherit; color: var(--chalk); background: transparent
 .ad-coin:disabled { opacity: 0.6; }
 
 .tourney-btn { flex: 1; background: linear-gradient(135deg, #6b4a12, #3a2a5e); border-color: var(--yellow); color: var(--yellow); text-decoration: none; }
+.move-box { margin: 10px 0 4px; padding: 10px 12px; border: 1.5px solid var(--yellow); border-radius: 12px; background: rgba(0,0,0,0.35); text-align: center; }
+.move-box p { font-size: 13px; line-height: 1.6; margin: 0 0 8px; }
