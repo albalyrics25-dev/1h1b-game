@@ -2,7 +2,8 @@
   "use strict";
   var NEW = "https://lbliagames.com/";
   var PREFIX = "lblia_1h1b_";
-  var SKIP = /^lblia_1h1b_cloud_/;
+  var SKIP = /^lblia_1h1b_(cloud_|moved_)/;
+  var MOVED = PREFIX + "moved_v1";
   var isOld = /github\.io$/.test(location.hostname);
 
   function b64(bytes) { var s = ""; for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
@@ -56,11 +57,22 @@
 
   if (!isOld) return;
   window.addEventListener("DOMContentLoaded", function () {
-    var btn = document.getElementById("move-btn"), box = document.getElementById("move-box");
+    var btn = document.getElementById("move-btn"), box = document.getElementById("move-box"), done = document.getElementById("move-done");
     if (!btn || !box) return;
+    var moved = false; try { moved = !!localStorage.getItem(MOVED); } catch (e) {  }
     box.hidden = false;
+    if (moved) {
+      box.classList.add("moved");
+      box.querySelector("p").innerHTML = "🏠 引っ越し済みです。これからは <b>lbliagames.com</b> で遊んでね（ホーム画面のアイコンも置き直してね）";
+      btn.textContent = "新しいアドレスで開く";
+      if (done) done.hidden = true;
+      btn.addEventListener("click", function () { location.href = NEW; });
+      return;
+    }
+    if (done) done.addEventListener("click", function () { try { localStorage.setItem(MOVED, String(Date.now())); } catch (e) {  } location.reload(); });
     btn.addEventListener("click", async function () {
       btn.disabled = true;
+      try { localStorage.setItem(MOVED, String(Date.now())); } catch (e) {  }
       try {
         var url = NEW + "#move=" + (await pack(collect()));
         location.href = url;
